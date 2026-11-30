@@ -1,0 +1,39 @@
+name: Tailscale 字段探针
+desc: 一次性诊断：首页显示控制接口返回的字段名和类型，不显示任何值。确认后请停用。
+tiles:
+  - name: reach-tailscale-probe
+    title: 探针 · 尚未刷新
+    interval: 600
+script-providers:
+  reach-tailscale-probe:
+    payload: |
+      (() => {
+        // Prints key names, types and counts of the control API's Tailscale status reply.
+        // String values are shown as their length only; no address, name or key is printed.
+        const TITLE = '探针 · 字段形状';
+        const shape = (v, d) => {
+          if (v === null) return 'null';
+          const t = typeof v;
+          if (t === 'string') return 's' + v.length;
+          if (t === 'number') return Number.isInteger(v) ? 'i' : 'f';
+          if (t === 'boolean') return 'b';
+          if (Array.isArray(v)) return '[' + (v.length ? shape(v[0], d + 1) : '') + ']x' + v.length;
+          if (t === 'object') return d > 3 ? '{}' : '{' + Object.keys(v).slice(0, 30).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}';
+          return t;
+        };
+        (async () => {
+          let text = '无响应';
+          try {
+            const proxies = (await $httpAPI('GET', '/proxies')).proxies || {};
+            const key = Object.keys(proxies).find(k => proxies[k] && proxies[k].type === 'tailscale');
+            if (!key) text = '没有 Tailscale 类型的节点';
+            else {
+              const status = await $httpAPI('GET', '/proxies/' + encodeURIComponent(key) + '/tailscale');
+              text = shape(status, 0) + '\nVER ' + $environment['stash-version'];
+            }
+          } catch (e) {
+            text = 'ERR ' + ($environment['stash-version'] || 'unknown');
+          }
+          $done({title: TITLE, content: text, icon: 'wand.and.stars', backgroundColor: '#663399'});
+        })();
+      })();

@@ -1,0 +1,115 @@
+name: Tailscale 节点状态
+desc: 只读首页面板；读取本机控制接口，不改节点、策略组、规则或 DNS。
+arguments-version: 1
+arguments:
+  targets:
+    type: input
+    title: 私网目标（可留空）
+    description: 形如 名称=主机名[:端口]，多个用逗号分隔；只显示该设备在 Tailnet 内是否在线，不发起探测。留空则只显示节点状态。
+    default: ''
+tiles:
+  - name: reach-tailscale-status
+    title: Tailscale · 尚未刷新
+    interval: 300
+    argument: '${args.targets}'
+script-providers:
+  reach-tailscale-status:
+    payload: |
+      (() => {
+        const TITLE = 'Tailscale 节点状态';
+        const WARN = '#8E8E93', BAD = '#C0392B', OK = '#1F7A4D';
+        const STATE = {Running: '运行中', Stopped: '未连接', Starting: '启动中', NeedsLogin: '需要登录',
+          NeedsMachineAuth: '等待授权', NoState: '无状态', Broken: '异常'};
+        // Find the Tailscale node among all proxies. Returns its key (not printed) and a count.
+        const one = proxies => {
+          const all = proxies && typeof proxies === 'object' ? Object.keys(proxies) : [];
+          const nodes = all.filter(k => proxies[k] && proxies[k].type === 'tailscale');
+          return {key: nodes[0], count: nodes.length};
+        };
+        // Read a value by trying candidate key names, ignoring case.
+        const pick = (obj, keys) => {
+          if (!obj || typeof obj !== 'object') return undefined;
+          const table = new Map(Object.keys(obj).map(k => [k.toLowerCase(), k]));
+          for (const want of keys) {
+            const k = table.get(want.toLowerCase());
+            if (k !== undefined && obj[k] !== undefined && obj[k] !== null) return obj[k];
+          }
+          return undefined;
+        };
+        // Parse the tile argument: "label=host[:port]" items separated by commas or spaces. A short
+        // name (no dot) is completed with the MagicDNS suffix; the port is accepted for
+        // readability only, because the tile reports the peer's online state.
+        // Items are split on commas first and on spaces inside each item, so "a = b, c = d" is
+        // accepted while a doubled comma or a stray comma is reported as a format error.
+        const parse = argument => {
+          const out = [];
+          if (typeof argument !== 'string' || !argument.trim()) return out;
+          const items = argument.trim().split(',').map(part => part.trim().split(/\s+/));
+          for (const group of items) {
+            if (group.some(item => !item)) return null;
+            for (const item of group) {
+              const at = item.lastIndexOf('=');
+              const [host, port, extra] = at < 1 ? [] : item.slice(at + 1).split(':');
+              const label = at < 1 ? '' : item.slice(0, at);
+              const name = String(host || '').toLowerCase().replace(/\.+$/, '');
+              const labelOk = /^[\u4e00-\u9fffA-Za-z][\u4e00-\u9fff A-Za-z0-9-]{0,7}$/.test(label);
+              const hostOk = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/.test(name) && name.length <= 253;
+              const portOk = port === undefined || (/^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535);
+              if (at < 1 || !labelOk || !hostOk || extra !== undefined || !portOk || out.length >= 6) return null;
+              out.push({label, host: name});
+            }
+          }
+          return out;
+        };
+
+        // Turn the node status into display lines. Only fixed words, counts and small numbers
+        // are emitted; values returned by the control API are compared, never printed.
+        const lines = (status, found, probes) => {
+          const state = pick(status, ['BackendState']);
+          const known = typeof state === 'string' && Object.prototype.hasOwnProperty.call(STATE, state);
+          const peers = pick(status, ['Peers']);
+          const list = Array.isArray(peers) ? peers.filter(p => p && typeof p === 'object') : [];
+          const health = pick(status, ['Health']);
+          const warnings = Array.isArray(health) ? health.filter(x => typeof x === 'string' && x.trim()).length : 0;
+          const exit = pick(status, ['ExitNodeStatus']);
+          const out = ['节点 ' + (known ? STATE[state] : '状态未知') + (found.count > 1 ? ' · 节点重复 ' + found.count : '')];
+          out.push('出口 ' + (!exit || typeof exit !== 'object' ? '无' : pick(exit, ['Online']) === true ? '已选·在线' : pick(exit, ['Online']) === false ? '已选·离线' : '已选'));
+          out.push('Peers 在线 ' + list.filter(p => pick(p, ['Online']) === true).length + '/' + list.length +
+            (warnings ? ' · 告警 ' + warnings : '') + (peers !== undefined && !Array.isArray(peers) ? ' · 返回结构未识别' : ''));
+          // A target is matched to a peer by MagicDNS name or Tailscale address, on the device only.
+          for (const probe of probes) {
+            const suffixRaw = pick(status, ['MagicDNSSuffix']);
+            const suffix = typeof suffixRaw === 'string' && suffixRaw ? '.' + suffixRaw.toLowerCase().replace(/^\./, '') : '';
+            const short = !probe.host.includes('.') && !/:/.test(probe.host);
+            const full = !short && (probe.host.endsWith('.ts.net') || probe.host.endsWith(suffix)) ? probe.host : probe.host + suffix;
+            const wanted = [full, probe.host];
+            const norm = x => typeof x === 'string' ? x.toLowerCase().replace(/\.$/, '') : '';
+            const match = list.filter(p => {
+              const names = [norm(pick(p, ['HostName'])), norm(pick(p, ['DNSName']))];
+              const addrs = pick(p, ['TailscaleIPs']);
+              const ips = Array.isArray(addrs) ? addrs.map(norm) : [];
+              return wanted.some(h => names.includes(h) || ips.some(ip => ip.split('/')[0] === h));
+            });
+            out.push(probe.label + ' ' + (match.length ? match.every(p => pick(p, ['Online']) === true) ? '在线' : '离线' : '不在当前 Tailnet'));
+          }
+          return out;
+        };
+        const probes = parse($argument);
+        if (probes === null) return $done({title: TITLE, content: '参数格式应为 名称=主机名[:端口]，多个用逗号分隔', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
+        (async () => {
+          try {
+            const reply = await $httpAPI('GET', '/proxies');
+            const proxies = reply && typeof reply === 'object' ? reply.proxies : null;
+            const found = one(proxies);
+            if (!proxies || typeof proxies !== 'object') throw new Error('bad reply');
+            if (!found.key) return $done({title: TITLE, content: '未找到 Tailscale 节点 · 请先启用 Tailscale 覆写', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
+            const status = await $httpAPI('GET', '/proxies/' + encodeURIComponent(found.key) + '/tailscale');
+            if (!status || typeof status !== 'object' || Array.isArray(status)) throw new Error('bad reply');
+            const rows = lines(status, found, probes);
+            const color = pick(status, ['BackendState']) === 'Running' ? OK : BAD;
+            $done({title: TITLE, content: rows.map(r => typeof r === 'string' ? r : r.text).join('\n'), icon: 'point.3.connected.trianglepath.dotted', backgroundColor: color});
+          } catch (e) {
+            $done({title: TITLE, content: '读取失败 · 请确认 Stash 已连接且 Tailscale 节点存在', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
+          }
+        })();
+      })();
