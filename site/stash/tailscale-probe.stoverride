@@ -159,14 +159,20 @@ script-providers:
         // Code points of the non-ASCII characters, but only inside fixed symbol/emoji ranges
         // (general punctuation, dingbats, variation selectors, half/fullwidth forms, emoji).
         // Anything else — letters of any script, CJK — is masked as '?', so no name can leak.
+        // ASCII control characters (the ones skeleton masks as o) get a 'C' token rather than
+        // being skipped, so a skeleton o always has a matching glyph token (real phone,
+        // 2026-12-02: an empty glyph string beside four skeleton o's revealed control chars).
         const glyph = s => {
           const out = [];
           for (const ch of s) {
             const c = ch.codePointAt(0);
-            if (c < 128) continue;
-            const ok = (c >= 0x2000 && c <= 0x2bff) || (c >= 0xfe00 && c <= 0xfe0f) ||
-              (c >= 0xff00 && c <= 0xffef) || (c >= 0x1f000 && c <= 0x1faff);
-            out.push(ok ? c.toString(16).toUpperCase() : '?');
+            if (c < 128) {
+              if ((c < 32 && c !== 9 && c !== 10 && c !== 13) || c === 127) out.push('C');
+            } else {
+              const ok = (c >= 0x2000 && c <= 0x2bff) || (c >= 0xfe00 && c <= 0xfe0f) ||
+                (c >= 0xff00 && c <= 0xffef) || (c >= 0x1f000 && c <= 0x1faff);
+              out.push(ok ? c.toString(16).toUpperCase() : '?');
+            }
             if (out.length >= 8) break;
           }
           return out.join(' ');
@@ -184,6 +190,20 @@ script-providers:
             if (v && typeof v === 'object' && !Array.isArray(v)) break;
           }
           return {value: v, layers};
+        };
+        // The status stream answers with server-sent events ("data: {json}" lines). Pull the
+        // most recent complete JSON object out of them; a non-SSE string is left untouched.
+        const sseParse = s => {
+          if (typeof s !== 'string' || !/(^|\n)data:/.test(s)) return null;
+          const lines = s.split('\n');
+          for (let i = lines.length - 1; i >= 0; i--) {
+            if (!lines[i].startsWith('data:')) continue;
+            try {
+              const v = JSON.parse(lines[i].slice(5).trim());
+              if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+            } catch (e) { /* try an earlier event */ }
+          }
+          return null;
         };
         const isStatus = v => !!v && typeof v === 'object' && !Array.isArray(v) &&
           (pick(v, ['BackendState']) !== undefined || pick(v, ['Peers', 'Peer']) !== undefined);
@@ -394,8 +414,10 @@ script-providers:
               // never the node name in a path, never a value.
               const enc = encodeURIComponent(node);
               // Undocumented paths answered HTTP 405 on the real phone (2026-12-02): $httpAPI
-              // only exposes documented endpoints. Try the remaining documented read-only ones.
-              const CANDIDATES = [['info', '/proxies/' + enc + '/info'], ['display', '/stash/proxy/display/v2']];
+              // only exposes documented endpoints. The node is online (user read back the node
+              // menu) yet /tailscale answered a warning string, so try the remaining documented
+              // read-only endpoints in one run — the status stream first.
+              const CANDIDATES = [['stream', '/proxies/' + enc + '/tailscale/stream'], ['info', '/proxies/' + enc + '/info'], ['display', '/stash/proxy/display/v2']];
               const tries = [];
               for (const [label, path] of CANDIDATES) {
                 let v;
@@ -403,6 +425,7 @@ script-providers:
                   const r = await call(path);
                   if (r.error) throw r.error;
                   v = unwrap(r.value).value;
+                  if (typeof v === 'string') { const p = sseParse(v); if (p) v = p; }
                   tries.push(label + ' ' + shape(v, 0).slice(0, 80));
                 } catch (e) {
                   tries.push(label + ' fail ' + why(e));
