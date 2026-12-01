@@ -45,6 +45,9 @@ script-providers:
         }
         if (typeof rec.err === 'string' && rec.err) {
           const lines = [rec.err];
+          // The watcher records the reply's shape even when it is not an object; show it so a
+          // non-object answer reports its actual type and size (fixed words and counts only).
+          if (typeof rec.shape === 'string' && rec.shape) lines.push('SHAPE ' + (rec.shape.length <= 400 ? rec.shape : rec.shape.slice(0, 400) + '…'));
           if (typeof rec.step1 === 'string') lines.push(rec.step1);
           if (typeof rec.step2 === 'string' && rec.step2 !== rec.err) lines.push(rec.step2);
           lines.push(envLine, ver);
@@ -269,15 +272,26 @@ script-providers:
           try {
             const r3 = await call('/proxies/' + encodeURIComponent(node) + '/tailscale');
             if (r3.error) throw r3.error;
-            const status = r3.value;
+            let status = r3.value;
             rec.shape = shape(status, 0);
+            // The control API may hand back unparsed JSON text (real phone, 2026-12-01: STEP3
+            // answered with a non-object). Try to read a string reply as JSON; only the parsed
+            // structure is used — the raw text is never stored or shown.
+            if (typeof status === 'string') {
+              let parsed;
+              try { parsed = JSON.parse(status); } catch (e) { parsed = undefined; }
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                rec.parsed = 'json-string';
+                status = parsed;
+              }
+            }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
               rec.err = 'STEP3 ok · 返回不是对象';
               rec.color = 'warn';
               return save(rec);
             }
             rec.ok = true;
-            rec.step3 = 'STEP3 ok';
+            rec.step3 = 'STEP3 ok' + (rec.parsed ? ' · 字符串已解析' : '');
             rec.lines = summary(status, nodes.length, probes);
             rec.color = pick(status, ['BackendState']) === 'Running' ? 'ok' : 'bad';
             return save(rec);
