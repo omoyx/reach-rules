@@ -1,5 +1,5 @@
 name: Tailscale 字段探针
-desc: 一次性诊断：首页显示控制接口返回的字段名和类型，不显示任何值。确认后请停用。
+desc: 一次性诊断：分三步读取本机控制接口，显示哪一步失败及错误类别；成功时只显示字段名、类型和长度，不显示任何值。确认后请停用。
 tiles:
   - name: reach-tailscale-probe
     title: 探针 · 尚未刷新
@@ -8,9 +8,26 @@ script-providers:
   reach-tailscale-probe:
     payload: |
       (() => {
-        // Prints key names, types and counts of the control API's Tailscale status reply.
-        // String values are shown as their length only; no address, name or key is printed.
-        const TITLE = '探针 · 字段形状';
+        // Diagnostic probe: run each step on its own and report which one fails and with what
+        // error class. Nothing the control API returns is printed. A key is shown only when it is
+        // one of the field names of Tailscale's public status structure (compared ignoring case);
+        // every other key is counted, because the peer table is keyed by node public keys. Values
+        // appear as their type and, for strings, arrays and maps, their size. Errors are shown as
+        // their class and a numeric code, never their message.
+        //
+        // The outcome is written to the tile title and to the first content line, because only
+        // the title is known for sure to be visible; the content may be shown as a single line.
+        const TITLE = "探针 · ";
+        // Field names of ipnstate.Status, PeerStatus, ExitNodeStatus and TailnetStatus.
+        const KNOWN = ['version', 'tun', 'backendstate', 'havenodekey', 'authurl', 'tailscaleips', 'self',
+          'exitnodestatus', 'health', 'magicdnssuffix', 'currenttailnet', 'certdomains', 'extrarecords',
+          'peer', 'peers', 'user', 'clientversion', 'id', 'nodeid', 'publickey', 'hostname', 'dnsname', 'os',
+          'userid', 'altshareruserid', 'allowedips', 'tags', 'primaryroutes', 'addrs', 'curaddr', 'relay',
+          'peerrelay', 'rxbytes', 'txbytes', 'created', 'lastwrite', 'lastseen', 'lasthandshake', 'online',
+          'exitnode', 'exitnodeoption', 'active', 'peerapiurl', 'taildroptarget', 'nofilesharingreason',
+          'capabilities', 'capmap', 'ssh_hostkeys', 'sshhostkeys', 'shareenode', 'innetworkmap', 'inmagicsock',
+          'inengine', 'expired', 'keyexpiry', 'location', 'name', 'stableid', 'magicdnsenabled'];
+        const knownKey = k => KNOWN.includes(k.toLowerCase()) ? k : '?';
         const shape = (v, d) => {
           if (v === null) return 'null';
           const t = typeof v;
@@ -18,22 +35,128 @@ script-providers:
           if (t === 'number') return Number.isInteger(v) ? 'i' : 'f';
           if (t === 'boolean') return 'b';
           if (Array.isArray(v)) return '[' + (v.length ? shape(v[0], d + 1) : '') + ']x' + v.length;
-          if (t === 'object') return d > 3 ? '{}' : '{' + Object.keys(v).slice(0, 30).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}';
+          // A map is described by its value type and size; its keys are listed only when every one
+          // of them is a known field name, so a table keyed by node keys shows as {?=PeerStatus}x2.
+          if (t === 'object') {
+            const keys = Object.keys(v);
+            if (d > 3 || !keys.length) return '{}x' + keys.length;
+            return keys.every(k => knownKey(k) !== '?') ? '{' + keys.slice(0, 40).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}' : '{?=' + shape(v[keys[0]], d + 1) + '}x' + keys.length;
+          }
           return t;
         };
-        (async () => {
-          let text = '无响应';
+        // Describe an error without echoing anything from the control API: a fixed class word, an
+        // integer code when the error object carries one, a string code only from a fixed list, the
+        // HTTP status when it is a number on the status properties or stands after a status word in
+        // the message, and a fixed word for what the message looks like. The message itself is never
+        // shown, and a number elsewhere in it is not taken for a status, because an address in the
+        // message would otherwise supply its first group.
+        const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
+          'EPIPE', 'ECONNABORTED', 'ECANCELED', 'EPERM', 'EACCES', 'EINVAL', 'ENOENT'];
+        const int = x => typeof x === 'number' && Number.isInteger(x) && Math.abs(x) < 1000000;
+        const why = e => {
+          if (e === null || e === undefined) return 'empty';
+          if (typeof e !== 'object') return typeof e === 'string' ? 'string' : typeof e;
+          const CLASSES = ['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'TimeoutError', 'AbortError', 'NetworkError', 'DOMException'];
+          const name = CLASSES.includes(e.name) ? e.name : 'Error';
+          const code = [e.code, e.errno].find(int);
+          const word = CODES.includes(e.code) ? e.code : '';
+          const m = typeof e.message === 'string' ? e.message : '';
+          const status = [e.statusCode, e.status].find(int) || (m.match(/\b(?:http|status|code)[\s:=(]*([1-5]\d{2})\b/i) || m.match(/^\s*([1-5]\d{2})\b/) || [])[1];
+          const kind = !m ? 'silent' : /timeout|timed out/i.test(m) ? 'timeout' : /refused|connection|unreachable|offline|network/i.test(m) ? 'connect'
+            : /not found|404/i.test(m) ? 'missing' : /denied|forbidden|403|unauthor/i.test(m) ? 'denied' : /cancel/i.test(m) ? 'cancel' : 'other';
+          return name + (code !== undefined ? ' code ' + code : '') + (word ? ' code ' + word : '') + (status ? ' http ' + status : '') + ' ' + kind;
+        };
+        // One control request, with a timeout. The callback is passed every time, and a returned
+        // Promise is observed as well; whichever answers first wins. A build that answers neither
+        // way ends as "timeout", so the tile always shows a reading instead of staying blank.
+        const call = path => new Promise(resolve => {
+          let settled = false;
+          const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); resolve({error, value}); };
+          // An error that is a plain string becomes the message of a new Error, so why() can
+          // classify its text; the text itself is never shown.
+          const wrap = e => e && typeof e === 'object' ? e : new Error(typeof e === 'string' ? e : '');
+          const timer = setTimeout(() => finish(new Error('timeout')), 8000);
           try {
-            const proxies = (await $httpAPI('GET', '/proxies')).proxies || {};
-            const key = Object.keys(proxies).find(k => proxies[k] && proxies[k].type === 'tailscale');
-            if (!key) text = '没有 Tailscale 类型的节点';
-            else {
-              const status = await $httpAPI('GET', '/proxies/' + encodeURIComponent(key) + '/tailscale');
-              text = shape(status, 0) + '\nVER ' + $environment['stash-version'];
+            const pending = $httpAPI('GET', path, (error, value) => finish(error ? wrap(error) : null, value));
+            if (pending && typeof pending.then === 'function') {
+              pending.then(value => finish(null, value), error => finish(wrap(error), undefined));
             }
           } catch (e) {
-            text = 'ERR ' + ($environment['stash-version'] || 'unknown');
+            finish(wrap(e));
           }
-          $done({title: TITLE, content: text, icon: 'wand.and.stars', backgroundColor: '#663399'});
+        });
+        // The version line is context for a reading, never the reading itself, so it is never first.
+        const version = () => {
+          const build = $environment['stash-build'];
+          return "VER " + ($environment["stash-version"] || "unknown") + (/^\d{1,8}$/.test(String(build || "")) ? " build " + build : "");
+        };
+        const ICON = "wand.and.stars";
+        const BAD = "#C0392B", WARN = "#8E8E93", OK = "#663399";
+        (async () => {
+          if (typeof $httpAPI !== "function") {
+            // The same reading on every line, so it survives a tile that shows one line only.
+            const no = "STEP1 no-api · 脚本环境没有 $httpAPI";
+            return $done({title: TITLE + no, content: [no, "STEP2 no-api", "STEP3 no-api", version()].join("\n"), icon: ICON, backgroundColor: BAD});
+          }
+          let proxies = null;
+          let first;
+          try {
+            const r = await call("/proxies");
+            if (r.error) throw r.error;
+            const reply = r.value;
+            proxies = reply && typeof reply === "object" ? reply.proxies : null;
+            const all = proxies && typeof proxies === "object" ? Object.keys(proxies) : [];
+            // Count proxies by type. The type is a fixed classifier word; only the ones this
+            // probe knows (compared ignoring case, dashes and underscores dropped) are printed,
+            // anything else is counted as "?".
+            const KNOWN_TYPES = ["tailscale", "selector", "select", "urltest", "url-test", "fallback", "loadbalance", "load-balance",
+              "smart", "relay", "direct", "reject", "rejectdrop", "reject-drop", "pass", "compatible", "static"];
+            const kinds = {};
+            for (const k of all) {
+              const t = proxies[k] && proxies[k].type;
+              const label0 = typeof t === "string" ? t.toLowerCase().replace(/[-_ ]/g, "") : "?";
+              const label = KNOWN_TYPES.includes(label0) ? label0 : "?";
+              kinds[label] = (kinds[label] || 0) + 1;
+            }
+            first = "STEP1 ok total " + all.length + " types " + Object.keys(kinds).sort().map(t => t + ":" + kinds[t]).join(" ");
+          } catch (e) {
+            first = "STEP1 fail " + why(e);
+            return $done({title: TITLE + first, content: [first, first, version()].join("\n"), icon: ICON, backgroundColor: BAD});
+          }
+          let node = null;
+          let second;
+          try {
+            const list = proxies && typeof proxies === "object" ? proxies : {};
+            const isNode = x => !!x && typeof x === "object" && typeof x.type === "string" && x.type.toLowerCase() === "tailscale";
+            node = Object.keys(list).find(k => isNode(list[k])) || null;
+            if (node) second = "STEP2 ok node present";
+            else {
+              // Not in the list: ask the name list too, to tell "no such node" from "list incomplete".
+              // A refused request here is a failure of this step, not an empty list.
+              const extra = await call("/stash/proxies");
+              if (extra.error) throw extra.error;
+              const names = extra.value;
+              const flat = Array.isArray(names) ? names : names && typeof names === "object" ? Object.values(names) : [];
+              second = "STEP2 ok node absent · 另一清单 " + flat.length + " 项" + (flat.some(isNode) ? " · 含 Tailscale 类型" : "");
+            }
+          } catch (e) {
+            second = "STEP2 fail " + why(e);
+            // The reading leads; the list sizes from step 1 follow as context.
+            return $done({title: TITLE + second, content: [second, first, version()].join("\n"), icon: ICON, backgroundColor: BAD});
+          }
+          if (!node) {
+            // Step 3 was not run, because it needs the node; no line claims that a request was made.
+            return $done({title: TITLE + second, content: [second, first, version()].join("\n"), icon: ICON, backgroundColor: WARN});
+          }
+          try {
+            const r3 = await call("/proxies/" + encodeURIComponent(node) + "/tailscale");
+            if (r3.error) throw r3.error;
+            const third = shape(r3.value, 0);
+            // On success the shape is the reading, so it leads and the step lines follow.
+            $done({title: TITLE + "STEP3 ok", content: [third, first, second, "STEP3 ok", version()].join("\n"), icon: ICON, backgroundColor: OK});
+          } catch (e) {
+            const third = "STEP3 fail " + why(e);
+            $done({title: TITLE + third, content: [third, first, second, version()].join("\n"), icon: ICON, backgroundColor: BAD});
+          }
         })();
       })();

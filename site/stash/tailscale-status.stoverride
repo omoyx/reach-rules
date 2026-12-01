@@ -20,10 +20,25 @@ script-providers:
         const WARN = '#8E8E93', BAD = '#C0392B', OK = '#1F7A4D';
         const STATE = {Running: '运行中', Stopped: '未连接', Starting: '启动中', NeedsLogin: '需要登录',
           NeedsMachineAuth: '等待授权', NoState: '无状态', Broken: '异常'};
+        // One control request with a timeout. The callback is passed every time and a returned
+        // Promise is observed as well; whichever answers first wins, so the tile always ends with
+        // a reading instead of staying on its placeholder.
+        const call = path => new Promise(resolve => {
+          let settled = false;
+          const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); resolve({error, value}); };
+          const wrap = e => e && typeof e === 'object' ? e : new Error('error');
+          const timer = setTimeout(() => finish(new Error('timeout')), 8000);
+          try {
+            const pending = $httpAPI('GET', path, (error, value) => finish(error ? wrap(error) : null, value));
+            if (pending && typeof pending.then === 'function') pending.then(value => finish(null, value), error => finish(wrap(error), undefined));
+          } catch (e) {
+            finish(wrap(e));
+          }
+        });
         // Find the Tailscale node among all proxies. Returns its key (not printed) and a count.
         const one = proxies => {
           const all = proxies && typeof proxies === 'object' ? Object.keys(proxies) : [];
-          const nodes = all.filter(k => proxies[k] && proxies[k].type === 'tailscale');
+          const nodes = all.filter(k => proxies[k] && typeof proxies[k].type === 'string' && proxies[k].type.toLowerCase() === 'tailscale');
           return {key: nodes[0], count: nodes.length};
         };
         // Read a value by trying candidate key names, ignoring case.
@@ -67,15 +82,18 @@ script-providers:
         const lines = (status, found, probes) => {
           const state = pick(status, ['BackendState']);
           const known = typeof state === 'string' && Object.prototype.hasOwnProperty.call(STATE, state);
-          const peers = pick(status, ['Peers']);
-          const list = Array.isArray(peers) ? peers.filter(p => p && typeof p === 'object') : [];
+          // The peer table is a list ("Peers") in Clash-style replies and a map keyed by node key
+          // ("Peer") in Tailscale's own status structure; both are accepted, keys are never shown.
+          const peers = pick(status, ['Peers', 'Peer']);
+          const list = (Array.isArray(peers) ? peers : peers && typeof peers === 'object' ? Object.values(peers) : [])
+            .filter(p => p && typeof p === 'object');
           const health = pick(status, ['Health']);
           const warnings = Array.isArray(health) ? health.filter(x => typeof x === 'string' && x.trim()).length : 0;
           const exit = pick(status, ['ExitNodeStatus']);
           const out = ['节点 ' + (known ? STATE[state] : '状态未知') + (found.count > 1 ? ' · 节点重复 ' + found.count : '')];
           out.push('出口 ' + (!exit || typeof exit !== 'object' ? '无' : pick(exit, ['Online']) === true ? '已选·在线' : pick(exit, ['Online']) === false ? '已选·离线' : '已选'));
           out.push('Peers 在线 ' + list.filter(p => pick(p, ['Online']) === true).length + '/' + list.length +
-            (warnings ? ' · 告警 ' + warnings : '') + (peers !== undefined && !Array.isArray(peers) ? ' · 返回结构未识别' : ''));
+            (warnings ? ' · 告警 ' + warnings : '') + (peers !== undefined && peers !== null && typeof peers !== 'object' ? ' · 返回结构未识别' : ''));
           // A target is matched to a peer by MagicDNS name or Tailscale address, on the device only.
           for (const probe of probes) {
             const suffixRaw = pick(status, ['MagicDNSSuffix']);
@@ -98,16 +116,20 @@ script-providers:
         if (probes === null) return $done({title: TITLE, content: '参数格式应为 名称=主机名[:端口]，多个用逗号分隔', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
         (async () => {
           try {
-            const reply = await $httpAPI('GET', '/proxies');
+            const r1 = await call('/proxies');
+            if (r1.error) throw r1.error;
+            const reply = r1.value;
             const proxies = reply && typeof reply === 'object' ? reply.proxies : null;
             const found = one(proxies);
             if (!proxies || typeof proxies !== 'object') throw new Error('bad reply');
             if (!found.key) return $done({title: TITLE, content: '未找到 Tailscale 节点 · 请先启用 Tailscale 覆写', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
-            const status = await $httpAPI('GET', '/proxies/' + encodeURIComponent(found.key) + '/tailscale');
+            const r2 = await call('/proxies/' + encodeURIComponent(found.key) + '/tailscale');
+            if (r2.error) throw r2.error;
+            const status = r2.value;
             if (!status || typeof status !== 'object' || Array.isArray(status)) throw new Error('bad reply');
             const rows = lines(status, found, probes);
             const color = pick(status, ['BackendState']) === 'Running' ? OK : BAD;
-            $done({title: TITLE, content: rows.map(r => typeof r === 'string' ? r : r.text).join('\n'), icon: 'point.3.connected.trianglepath.dotted', backgroundColor: color});
+            $done({title: TITLE, content: rows.join('\n'), icon: 'point.3.connected.trianglepath.dotted', backgroundColor: color});
           } catch (e) {
             $done({title: TITLE, content: '读取失败 · 请确认 Stash 已连接且 Tailscale 节点存在', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
           }
