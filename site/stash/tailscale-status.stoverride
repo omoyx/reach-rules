@@ -56,6 +56,12 @@ script-providers:
           return $done({title: TITLE + (stale ? ' · 数据过期' : ''), content: rec.lines.concat([foot]).join('\n'),
             icon: ICON, backgroundColor: stale ? WARN : COLOR[rec.color] || WARN});
         }
+        if (typeof rec.pbstate === 'string' && rec.pbstate) {
+          // The node-status body is protobuf; the backend state was decoded from its state varint.
+          // Peers are not in that short message, so say so plainly rather than implying a count.
+          return $done({title: TITLE, content: '节点 ' + rec.pbstate + '（protobuf 解码）\nPeers 待完整应答\n' + foot,
+            icon: ICON, backgroundColor: rec.pbstate === '运行中' ? OK : WARN});
+        }
         if (typeof rec.err === 'string' && rec.err) {
           // A reply mentioning the public control-plane domain means the node has a control/auth
           // problem of its own; show that fixed reading instead of the bare "not an object" wording.
@@ -199,6 +205,52 @@ script-providers:
           }
           return null;
         };
+        // The node-status body is binary protobuf handed to JS as a latin1 string (real phone,
+        // 2026-12-02: ':' = 0x3A = field 7 length-delimited, next byte 0x1A = 26 = the length of
+        // "controlplane.tailscale.com"). Walk the wire format and record ONLY safe structure:
+        // field number, wire type, small varint values and lengths. Length-delimited contents are
+        // never shown except a fixed whitelist match (=ts / =ctrl), so no name/key/address leaks.
+        const pbWalk = s => {
+          const b = [];
+          for (let i = 0; i < s.length; i++) b.push(s.charCodeAt(i) & 0xFF);
+          const out = [], varints = {};
+          let i = 0, truncated = false;
+          const varint = () => {
+            let v = 0, shift = 0;
+            while (i < b.length) {
+              const x = b[i++];
+              v += (x & 0x7F) * Math.pow(2, shift);
+              if (!(x & 0x80)) return v;
+              shift += 7;
+              if (shift > 42) { truncated = true; return null; }
+            }
+            truncated = true; return null;
+          };
+          while (i < b.length && out.length < 40) {
+            const tag = varint(); if (tag === null) break;
+            const field = Math.floor(tag / 8), wt = tag % 8;
+            if (wt === 0) {
+              const v = varint(); if (v === null) break;
+              varints[field] = v; out.push(field + ':v' + v);
+            } else if (wt === 2) {
+              const len = varint(); if (len === null) break;
+              if (i + len > b.length) { truncated = true; out.push(field + ':L' + len + '!'); break; }
+              const bytes = b.slice(i, i + len); i += len;
+              let mark = '';
+              if (len <= 256 && bytes.every(x => x >= 32 && x < 127)) {
+                const txt = String.fromCharCode.apply(null, bytes);
+                if (txt === 'controlplane.tailscale.com') mark = '=ctrl';
+                else if (txt === 'tailscale') mark = '=ts';
+              }
+              out.push(field + ':L' + len + mark);
+            } else if (wt === 5) { if (i + 4 > b.length) { truncated = true; break; } i += 4; out.push(field + ':f32'); }
+            else if (wt === 1) { if (i + 8 > b.length) { truncated = true; break; } i += 8; out.push(field + ':f64'); }
+            else { out.push(field + ':wt' + wt); break; }
+          }
+          return {line: out.join(' '), bytes: b.length, truncated, varints};
+        };
+        // ipn.State enum values (Tailscale's public backend-state numbering).
+        const PB_STATE = {0: '无状态', 1: '被占用', 2: '需要登录', 3: '等待授权', 4: '未连接', 5: '启动中', 6: '运行中'};
         const isStatus = v => !!v && typeof v === 'object' && !Array.isArray(v) &&
           (pick(v, ['BackendState']) !== undefined || pick(v, ['Peers', 'Peer']) !== undefined);
         const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
@@ -399,6 +451,12 @@ script-providers:
                 rec.glyph = glyph(status);
                 // Fixed public markers only: Tailscale's well-known control domain, not user data.
                 if (status.includes('controlplane.tailscale.com')) rec.cat = 'control-plane';
+                // The body is protobuf, not text: decode its wire structure (safe fields only) and
+                // read the backend state from the small state varint (field 5 in the real reply).
+                const pb = pbWalk(status);
+                rec.pb = pb.line + ' · bytes ' + pb.bytes + (pb.truncated ? ' · truncated' : '');
+                const sv = pb.varints[5];
+                if (typeof sv === 'number' && Object.prototype.hasOwnProperty.call(PB_STATE, sv)) rec.pbstate = PB_STATE[sv];
               }
             }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
@@ -411,7 +469,7 @@ script-providers:
               // only exposes documented endpoints. The node is online (user read back the node
               // menu) yet /tailscale answered a warning string, so try the remaining documented
               // read-only endpoints in one run — the status stream first.
-              const CANDIDATES = [['stream', '/proxies/' + enc + '/tailscale/stream'], ['info', '/proxies/' + enc + '/info'], ['display', '/stash/proxy/display/v2']];
+              const CANDIDATES = [['stream', '/proxies/' + enc + '/tailscale/stream'], ['info', '/proxies/' + enc + '/info'], ['display', '/stash/proxy/display/v2'], ['json', '/proxies/' + enc + '/tailscale?format=json']];
               const tries = [];
               for (const [label, path] of CANDIDATES) {
                 let v;
