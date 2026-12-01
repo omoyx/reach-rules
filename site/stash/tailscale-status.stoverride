@@ -144,6 +144,22 @@ script-providers:
           if ((c >= 0x2e80 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff)) return 'c';
           return 'o';
         }).join('');
+        // Parse a string reply as JSON, unwrapping up to three layers of string encoding.
+        // Returns the final value and how many layers were parsed; raw text is never kept.
+        const unwrap = v => {
+          let layers = 0;
+          while (typeof v === 'string' && layers < 3) {
+            let next;
+            try { next = JSON.parse(v); } catch (e) { break; }
+            if (next === v) break;
+            v = next;
+            layers++;
+            if (v && typeof v === 'object' && !Array.isArray(v)) break;
+          }
+          return {value: v, layers};
+        };
+        const isStatus = v => !!v && typeof v === 'object' && !Array.isArray(v) &&
+          (pick(v, ['BackendState']) !== undefined || pick(v, ['Peers', 'Peer']) !== undefined);
         const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
           'EPIPE', 'ECONNABORTED', 'ECANCELED', 'EPERM', 'EACCES', 'EINVAL', 'ENOENT'];
         const int = x => typeof x === 'number' && Number.isInteger(x) && Math.abs(x) < 1000000;
@@ -332,21 +348,51 @@ script-providers:
             // up to three layers of string encoding; only a parsed object is used — the raw text
             // is never stored or shown.
             if (typeof status === 'string') {
-              let parsed = status;
-              for (let depth = 1; depth <= 3 && typeof parsed === 'string'; depth++) {
-                let next;
-                try { next = JSON.parse(parsed); } catch (e) { break; }
-                if (next === parsed) break;
-                parsed = next;
-                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                  rec.parsed = depth > 1 ? 'json-string-' + depth : 'json-string';
-                  status = parsed;
-                  break;
-                }
+              const u = unwrap(status);
+              if (u.layers && u.value && typeof u.value === 'object' && !Array.isArray(u.value)) {
+                rec.parsed = u.layers > 1 ? 'json-string-' + u.layers : 'json-string';
+                status = u.value;
+              } else {
+                rec.strinfo = strinfo(status);
+                rec.skel = skeleton(status).slice(0, 161);
               }
-              if (typeof status === 'string') { rec.strinfo = strinfo(status); rec.skel = skeleton(status).slice(0, 161); }
             }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
+              // The documented endpoint answered with a non-object. Instead of another probe
+              // round, sweep the other plausible read-only endpoints in this same run and adopt
+              // the first status object found. Only fixed labels and shape words are recorded —
+              // never the node name in a path, never a value.
+              const enc = encodeURIComponent(node);
+              const CANDIDATES = [['proxy', '/proxies/' + enc], ['root', '/tailscale'], ['root-status', '/tailscale/status'],
+                ['stash', '/stash/tailscale'], ['node-status', '/proxies/' + enc + '/tailscale/status']];
+              const tries = [];
+              for (const [label, path] of CANDIDATES) {
+                let v;
+                try {
+                  const r = await call(path);
+                  if (r.error) throw r.error;
+                  v = unwrap(r.value).value;
+                  tries.push(label + ' ' + shape(v, 0).slice(0, 80));
+                } catch (e) {
+                  tries.push(label + ' fail ' + why(e));
+                  continue;
+                }
+                let use = isStatus(v) ? v : null;
+                if (!use && v && typeof v === 'object' && !Array.isArray(v)) {
+                  for (const k of Object.keys(v)) {
+                    if (k.toLowerCase() === 'tailscale' && isStatus(v[k])) { use = v[k]; break; }
+                  }
+                }
+                if (use) {
+                  rec.tries = tries;
+                  rec.ok = true;
+                  rec.step3 = 'STEP3 ok · 备用接口 ' + label;
+                  rec.lines = summary(use, nodes.length, probes);
+                  rec.color = pick(use, ['BackendState']) === 'Running' ? 'ok' : 'bad';
+                  return save(rec);
+                }
+              }
+              rec.tries = tries;
               rec.err = 'STEP3 ok · 返回不是对象';
               rec.color = 'warn';
               return save(rec);
