@@ -1,5 +1,5 @@
 name: Tailscale 节点状态
-desc: 只读首页面板；读取本机控制接口，不改节点、策略组、规则或 DNS。
+desc: 只读首页面板；采集脚本（事件+定时）读控制接口并写入本机存储，面板只读展示。不改节点、策略组、规则或 DNS。
 arguments-version: 1
 arguments:
   targets:
@@ -11,22 +11,109 @@ tiles:
   - name: reach-tailscale-status
     title: Tailscale · 尚未刷新
     interval: 300
-    argument: '${args.targets}'
+cron:
+  script:
+    - name: reach-tailscale-status-watch
+      cron: '*/5 * * * *'
+      argument: '${args.targets}'
+event:
+  script:
+    - name: reach-tailscale-status-watch
+      event: engine-started
+      argument: '${args.targets}'
+    - name: reach-tailscale-status-watch
+      event: network-changed
+      argument: '${args.targets}'
+    - name: reach-tailscale-status-watch
+      event: profile-reloaded
+      argument: '${args.targets}'
 script-providers:
   reach-tailscale-status:
     payload: |
       (() => {
+        // Reader tile: the tile engine on iOS 5.0.0 has no $httpAPI, so this script only reads
+        // the sanitized record the watcher (event/cron script of this override) wrote to
+        // persistent storage. It issues no requests and writes nothing.
+        const KEY = 'reach-ts:reach-tailscale-status-watch';
         const TITLE = 'Tailscale 节点状态';
         const WARN = '#8E8E93', BAD = '#C0392B', OK = '#1F7A4D';
-        const STATE = {Running: '运行中', Stopped: '未连接', Starting: '启动中', NeedsLogin: '需要登录',
-          NeedsMachineAuth: '等待授权', NoState: '无状态', Broken: '异常'};
-        // One control request with a timeout. The callback is passed every time and a returned
-        // Promise is observed as well; whichever answers first wins, so the tile always ends with
-        // a reading instead of staying on its placeholder.
+        const ICON = 'point.3.connected.trianglepath.dotted';
+        const COLOR = {ok: OK, bad: BAD, warn: WARN};
+        const fail = (text, color) => $done({title: TITLE, content: text, icon: ICON, backgroundColor: color || WARN});
+        let rec = null;
+        try {
+          const raw = $persistentStore.read(KEY);
+          if (typeof raw === 'string' && raw) rec = JSON.parse(raw);
+        } catch (e) { rec = null; }
+        if (!rec || typeof rec !== 'object' || rec.v !== 1) return fail('等待采集脚本首次运行 · 请确认 Stash 已连接');
+        // Age in whole minutes; a record older than 15 minutes is marked stale.
+        const age = typeof rec.t === 'number' && Number.isFinite(rec.t) ? Math.max(0, Math.round((Date.now() - rec.t) / 60000)) : null;
+        const foot = (age === null ? '更新时间未知' : age === 0 ? '刚刚更新' : '更新 ' + age + ' 分钟前') +
+          (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? ' · 来源 ' + rec.type : '');
+        const stale = age !== null && age > 15;
+        if (Array.isArray(rec.lines) && rec.lines.length && rec.lines.every(x => typeof x === 'string')) {
+          return $done({title: TITLE + (stale ? ' · 数据过期' : ''), content: rec.lines.concat([foot]).join('\n'),
+            icon: ICON, backgroundColor: stale ? WARN : COLOR[rec.color] || WARN});
+        }
+        if (typeof rec.err === 'string' && rec.err) return fail(rec.err + '\n' + foot, stale ? WARN : COLOR[rec.color] || BAD);
+        return fail('记录不完整 · 等待下次采集\n' + foot);
+      })();
+  reach-tailscale-status-watch:
+    payload: |
+      (() => {
+        // Collector for the Tailscale tiles. The tile engine on iOS 5.0.0 has no $httpAPI
+        // (read back from a real phone on 2026-12-01), so this script runs as an event script
+        // (engine-started, network-changed, profile-reloaded) and, in the status override, also
+        // as a 5-minute cron task, reads the control API in its own engine, and writes a
+        // sanitized summary to persistent storage. The tiles only read that storage.
+        // Nothing raw is stored or shown: fixed words, counts and sizes only; a field name is
+        // kept only when it belongs to Tailscale's public status structure (the peer table is
+        // keyed by node public keys, so unknown keys are counted, never listed).
+        const KEY = 'reach-ts:' + (typeof $script === 'object' && $script && typeof $script.name === 'string' ? $script.name : 'unknown');
+        const TYPES = ['event', 'cron', 'tile', 'request', 'response'];
+        const KNOWN = ['version', 'tun', 'backendstate', 'havenodekey', 'authurl', 'tailscaleips', 'self',
+          'exitnodestatus', 'health', 'magicdnssuffix', 'currenttailnet', 'certdomains', 'extrarecords',
+          'peer', 'peers', 'user', 'clientversion', 'id', 'nodeid', 'publickey', 'hostname', 'dnsname', 'os',
+          'userid', 'altshareruserid', 'allowedips', 'tags', 'primaryroutes', 'addrs', 'curaddr', 'relay',
+          'peerrelay', 'rxbytes', 'txbytes', 'created', 'lastwrite', 'lastseen', 'lasthandshake', 'online',
+          'exitnode', 'exitnodeoption', 'active', 'peerapiurl', 'taildroptarget', 'nofilesharingreason',
+          'capabilities', 'capmap', 'ssh_hostkeys', 'sshhostkeys', 'shareenode', 'innetworkmap', 'inmagicsock',
+          'inengine', 'expired', 'keyexpiry', 'location', 'name', 'stableid', 'magicdnsenabled'];
+        const knownKey = k => KNOWN.includes(k.toLowerCase()) ? k : '?';
+        const shape = (v, d) => {
+          if (v === null) return 'null';
+          const t = typeof v;
+          if (t === 'string') return 's' + v.length;
+          if (t === 'number') return Number.isInteger(v) ? 'i' : 'f';
+          if (t === 'boolean') return 'b';
+          if (Array.isArray(v)) return '[' + (v.length ? shape(v[0], d + 1) : '') + ']x' + v.length;
+          if (t === 'object') {
+            const keys = Object.keys(v);
+            if (d > 3 || !keys.length) return '{}x' + keys.length;
+            return keys.every(k => knownKey(k) !== '?') ? '{' + keys.slice(0, 40).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}' : '{?=' + shape(v[keys[0]], d + 1) + '}x' + keys.length;
+          }
+          return t;
+        };
+        const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
+          'EPIPE', 'ECONNABORTED', 'ECANCELED', 'EPERM', 'EACCES', 'EINVAL', 'ENOENT'];
+        const int = x => typeof x === 'number' && Number.isInteger(x) && Math.abs(x) < 1000000;
+        const why = e => {
+          if (e === null || e === undefined) return 'empty';
+          if (typeof e !== 'object') return typeof e === 'string' ? 'string' : typeof e;
+          const CLASSES = ['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'TimeoutError', 'AbortError', 'NetworkError', 'DOMException'];
+          const name = CLASSES.includes(e.name) ? e.name : 'Error';
+          const code = [e.code, e.errno].find(int);
+          const word = CODES.includes(e.code) ? e.code : '';
+          const m = typeof e.message === 'string' ? e.message : '';
+          const status = [e.statusCode, e.status].find(int) || (m.match(/\b(?:http|status|code)[\s:=(]*([1-5]\d{2})\b/i) || m.match(/^\s*([1-5]\d{2})\b/) || [])[1];
+          const kind = !m ? 'silent' : /timeout|timed out/i.test(m) ? 'timeout' : /refused|connection|unreachable|offline|network/i.test(m) ? 'connect'
+            : /not found|404/i.test(m) ? 'missing' : /denied|forbidden|403|unauthor/i.test(m) ? 'denied' : /cancel/i.test(m) ? 'cancel' : 'other';
+          return name + (code !== undefined ? ' code ' + code : '') + (word ? ' code ' + word : '') + (status ? ' http ' + status : '') + ' ' + kind;
+        };
         const call = path => new Promise(resolve => {
           let settled = false;
           const finish = (error, value) => { if (settled) return; settled = true; clearTimeout(timer); resolve({error, value}); };
-          const wrap = e => e && typeof e === 'object' ? e : new Error('error');
+          const wrap = e => e && typeof e === 'object' ? e : new Error(typeof e === 'string' ? e : '');
           const timer = setTimeout(() => finish(new Error('timeout')), 8000);
           try {
             const pending = $httpAPI('GET', path, (error, value) => finish(error ? wrap(error) : null, value));
@@ -35,13 +122,10 @@ script-providers:
             finish(wrap(e));
           }
         });
-        // Find the Tailscale node among all proxies. Returns its key (not printed) and a count.
-        const one = proxies => {
-          const all = proxies && typeof proxies === 'object' ? Object.keys(proxies) : [];
-          const nodes = all.filter(k => proxies[k] && typeof proxies[k].type === 'string' && proxies[k].type.toLowerCase() === 'tailscale');
-          return {key: nodes[0], count: nodes.length};
-        };
-        // Read a value by trying candidate key names, ignoring case.
+        const STATE = {Running: '运行中', Stopped: '未连接', Starting: '启动中', NeedsLogin: '需要登录',
+          NeedsMachineAuth: '等待授权', NoState: '无状态', Broken: '异常'};
+        const OS_CLASS = {macos: 'Mac', ios: 'iOS', ipados: 'iPadOS', tvos: 'tvOS', linux: 'Linux',
+          windows: 'Windows', android: 'Android', freebsd: 'FreeBSD', openbsd: 'OpenBSD'};
         const pick = (obj, keys) => {
           if (!obj || typeof obj !== 'object') return undefined;
           const table = new Map(Object.keys(obj).map(k => [k.toLowerCase(), k]));
@@ -51,11 +135,7 @@ script-providers:
           }
           return undefined;
         };
-        // Parse the tile argument: "label=host[:port]" items separated by commas or spaces. A short
-        // name (no dot) is completed with the MagicDNS suffix; the port is accepted for
-        // readability only, because the tile reports the peer's online state.
-        // Items are split on commas first and on spaces inside each item, so "a = b, c = d" is
-        // accepted while a doubled comma or a stray comma is reported as a format error.
+        // "label=host[:port]" items, commas or spaces; at most six. Same rules as before.
         const parse = argument => {
           const out = [];
           if (typeof argument !== 'string' || !argument.trim()) return out;
@@ -67,7 +147,7 @@ script-providers:
               const [host, port, extra] = at < 1 ? [] : item.slice(at + 1).split(':');
               const label = at < 1 ? '' : item.slice(0, at);
               const name = String(host || '').toLowerCase().replace(/\.+$/, '');
-              const labelOk = /^[\u4e00-\u9fffA-Za-z][\u4e00-\u9fff A-Za-z0-9-]{0,7}$/.test(label);
+              const labelOk = /^[一-鿿A-Za-z][一-鿿 A-Za-z0-9-]{0,7}$/.test(label);
               const hostOk = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/.test(name) && name.length <= 253;
               const portOk = port === undefined || (/^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535);
               if (at < 1 || !labelOk || !hostOk || extra !== undefined || !portOk || out.length >= 6) return null;
@@ -76,29 +156,21 @@ script-providers:
           }
           return out;
         };
-
-        // Turn the node status into display lines. Only fixed words, counts and small numbers
-        // are emitted; values returned by the control API are compared, never printed.
-        // With no targets named, up to three peers are listed by their OS class and online
-        // state, so the tile answers "who is on the tailnet" without any manual configuration.
-        const OS_CLASS = {macos: 'Mac', ios: 'iOS', ipados: 'iPadOS', tvos: 'tvOS', linux: 'Linux',
-          windows: 'Windows', android: 'Android', freebsd: 'FreeBSD', openbsd: 'OpenBSD'};
-        const lines = (status, found, probes) => {
+        // Display lines: fixed words, counts and small numbers only. With no targets named,
+        // the first three peers are listed by OS class and online state, never by name.
+        const summary = (status, count, probes) => {
           const state = pick(status, ['BackendState']);
           const known = typeof state === 'string' && Object.prototype.hasOwnProperty.call(STATE, state);
-          // The peer table is a list ("Peers") in Clash-style replies and a map keyed by node key
-          // ("Peer") in Tailscale's own status structure; both are accepted, keys are never shown.
           const peers = pick(status, ['Peers', 'Peer']);
           const list = (Array.isArray(peers) ? peers : peers && typeof peers === 'object' ? Object.values(peers) : [])
             .filter(p => p && typeof p === 'object');
           const health = pick(status, ['Health']);
           const warnings = Array.isArray(health) ? health.filter(x => typeof x === 'string' && x.trim()).length : 0;
           const exit = pick(status, ['ExitNodeStatus']);
-          const out = ['节点 ' + (known ? STATE[state] : '状态未知') + (found.count > 1 ? ' · 节点重复 ' + found.count : '')];
+          const out = ['节点 ' + (known ? STATE[state] : '状态未知') + (count > 1 ? ' · 节点重复 ' + count : '')];
           out.push('出口 ' + (!exit || typeof exit !== 'object' ? '无' : pick(exit, ['Online']) === true ? '已选·在线' : pick(exit, ['Online']) === false ? '已选·离线' : '已选'));
           out.push('Peers 在线 ' + list.filter(p => pick(p, ['Online']) === true).length + '/' + list.length +
             (warnings ? ' · 告警 ' + warnings : '') + (peers !== undefined && peers !== null && typeof peers !== 'object' ? ' · 返回结构未识别' : ''));
-          // A target is matched to a peer by MagicDNS name or Tailscale address, on the device only.
           for (const probe of probes) {
             const suffixRaw = pick(status, ['MagicDNSSuffix']);
             const suffix = typeof suffixRaw === 'string' && suffixRaw ? '.' + suffixRaw.toLowerCase().replace(/^\./, '') : '';
@@ -114,8 +186,6 @@ script-providers:
             });
             out.push(probe.label + ' ' + (match.length ? match.every(p => pick(p, ['Online']) === true) ? '在线' : '离线' : '不在当前 Tailnet'));
           }
-          // No targets named: show the first three peers as their OS class and online state.
-          // A name is never printed; an OS outside the fixed list shows as a question mark.
           if (!probes.length) {
             for (const p of list.slice(0, 3)) {
               const osRaw = pick(p, ['OS']);
@@ -126,26 +196,102 @@ script-providers:
           }
           return out;
         };
-        const probes = parse($argument);
-        if (probes === null) return $done({title: TITLE, content: '参数格式应为 名称=主机名[:端口]，多个用逗号分隔', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
+        const envWord = () => {
+          const names = [];
+          if (typeof $httpAPI === 'function') names.push('api');
+          if (typeof $httpClient === 'object' && $httpClient) names.push('http');
+          if (typeof $persistentStore === 'object' && $persistentStore) names.push('store');
+          if (typeof $notification === 'object' && $notification) names.push('notify');
+          if (typeof $utils === 'object' && $utils) names.push('utils');
+          return names.length ? names.join(' ') : 'none';
+        };
+        const base = () => ({
+          v: 1,
+          t: Date.now(),
+          type: typeof $script === 'object' && $script && TYPES.includes($script.type) ? $script.type : '?',
+          env: envWord(),
+          ver: typeof $environment === 'object' && $environment ? String($environment['stash-version'] || 'unknown').slice(0, 20) : 'unknown'
+        });
+        const save = rec => {
+          try { $persistentStore.write(JSON.stringify(rec), KEY); } catch (e) { /* nothing else to do */ }
+          $done({});
+        };
         (async () => {
-          try {
-            const r1 = await call('/proxies');
-            if (r1.error) throw r1.error;
-            const reply = r1.value;
-            const proxies = reply && typeof reply === 'object' ? reply.proxies : null;
-            const found = one(proxies);
-            if (!proxies || typeof proxies !== 'object') throw new Error('bad reply');
-            if (!found.key) return $done({title: TITLE, content: '未找到 Tailscale 节点 · 请先启用 Tailscale 覆写', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
-            const r2 = await call('/proxies/' + encodeURIComponent(found.key) + '/tailscale');
-            if (r2.error) throw r2.error;
-            const status = r2.value;
-            if (!status || typeof status !== 'object' || Array.isArray(status)) throw new Error('bad reply');
-            const rows = lines(status, found, probes);
-            const color = pick(status, ['BackendState']) === 'Running' ? OK : BAD;
-            $done({title: TITLE, content: rows.join('\n'), icon: 'point.3.connected.trianglepath.dotted', backgroundColor: color});
-          } catch (e) {
-            $done({title: TITLE, content: '读取失败 · 请确认 Stash 已连接且 Tailscale 节点存在', icon: 'point.3.connected.trianglepath.dotted', backgroundColor: WARN});
+          const rec = base();
+          if (typeof $persistentStore !== 'object' || !$persistentStore) return $done({});
+          if (typeof $httpAPI !== 'function') {
+            rec.err = 'STEP1 no-api · 脚本环境没有 $httpAPI';
+            return save(rec);
           }
-        })();
+          const probes = parse(typeof $argument === 'string' ? $argument : '');
+          if (probes === null) {
+            rec.err = '参数格式应为 名称=主机名[:端口]，多个用逗号分隔';
+            return save(rec);
+          }
+          let proxies = null;
+          try {
+            const r = await call('/proxies');
+            if (r.error) throw r.error;
+            const reply = r.value;
+            proxies = reply && typeof reply === 'object' ? reply.proxies : null;
+            const all = proxies && typeof proxies === 'object' ? Object.keys(proxies) : [];
+            const KNOWN_TYPES = ['tailscale', 'selector', 'select', 'urltest', 'url-test', 'fallback', 'loadbalance', 'load-balance',
+              'smart', 'relay', 'direct', 'reject', 'rejectdrop', 'reject-drop', 'pass', 'compatible', 'static'];
+            const kinds = {};
+            for (const k of all) {
+              const t = proxies[k] && proxies[k].type;
+              const label0 = typeof t === 'string' ? t.toLowerCase().replace(/[-_ ]/g, '') : '?';
+              const label = KNOWN_TYPES.includes(label0) ? label0 : '?';
+              kinds[label] = (kinds[label] || 0) + 1;
+            }
+            rec.step1 = 'STEP1 ok total ' + all.length + ' types ' + Object.keys(kinds).sort().map(t => t + ':' + kinds[t]).join(' ');
+          } catch (e) {
+            rec.err = 'STEP1 fail ' + why(e);
+            return save(rec);
+          }
+          let node = null;
+          const list = proxies && typeof proxies === 'object' ? proxies : {};
+          const isNode = x => !!x && typeof x === 'object' && typeof x.type === 'string' && x.type.toLowerCase() === 'tailscale';
+          const nodes = Object.keys(list).filter(k => isNode(list[k]));
+          node = nodes[0] || null;
+          try {
+            if (node) rec.step2 = 'STEP2 ok node present';
+            else {
+              const extra = await call('/stash/proxies');
+              if (extra.error) throw extra.error;
+              const names = extra.value;
+              const flat = Array.isArray(names) ? names : names && typeof names === 'object' ? Object.values(names) : [];
+              rec.step2 = 'STEP2 ok node absent · 另一清单 ' + flat.length + ' 项' + (flat.some(isNode) ? ' · 含 Tailscale 类型' : '');
+            }
+          } catch (e) {
+            rec.err = 'STEP2 fail ' + why(e);
+            return save(rec);
+          }
+          if (!node) {
+            rec.err = rec.step2;
+            rec.color = 'warn';
+            return save(rec);
+          }
+          try {
+            const r3 = await call('/proxies/' + encodeURIComponent(node) + '/tailscale');
+            if (r3.error) throw r3.error;
+            const status = r3.value;
+            rec.shape = shape(status, 0);
+            if (!status || typeof status !== 'object' || Array.isArray(status)) {
+              rec.err = 'STEP3 ok · 返回不是对象';
+              rec.color = 'warn';
+              return save(rec);
+            }
+            rec.ok = true;
+            rec.step3 = 'STEP3 ok';
+            rec.lines = summary(status, nodes.length, probes);
+            rec.color = pick(status, ['BackendState']) === 'Running' ? 'ok' : 'bad';
+            return save(rec);
+          } catch (e) {
+            rec.err = 'STEP3 fail ' + why(e);
+            return save(rec);
+          }
+        })().catch(e => {
+          try { save(Object.assign(base(), {err: 'crash ' + why(e)})); } catch (e2) { $done({}); }
+        });
       })();
