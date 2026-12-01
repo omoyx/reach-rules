@@ -129,6 +129,21 @@ script-providers:
             ' · .' + n(/\./g) + ' :' + n(/:/g) + ' /' + n(/\//g) + ' -' + n(/-/g) + ' _' + n(/_/g) + ' @' + n(/@/g) +
             (flags.length ? ' · ' + flags.join(' ') : '') + ' · kw ' + (hits.length ? hits.join(' ') : '-');
         };
+        // Skeleton of a string reply: every letter becomes w, every digit d, CJK c; ASCII
+        // punctuation and spaces stay literal, tabs/newlines become t/n/r, and any other
+        // non-ASCII character is masked as o. The structure is fully visible, no content is.
+        const skeleton = s => [...s].map(ch => {
+          const c = ch.codePointAt(0);
+          if (/[A-Za-z]/.test(ch)) return 'w';
+          if (/[0-9]/.test(ch)) return 'd';
+          if (ch === ' ') return ' ';
+          if (c === 9) return 't';
+          if (c === 10) return 'n';
+          if (c === 13) return 'r';
+          if (c >= 33 && c <= 126) return ch;
+          if ((c >= 0x2e80 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff)) return 'c';
+          return 'o';
+        }).join('');
         const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
           'EPIPE', 'ECONNABORTED', 'ECANCELED', 'EPERM', 'EACCES', 'EINVAL', 'ENOENT'];
         const int = x => typeof x === 'number' && Number.isInteger(x) && Math.abs(x) < 1000000;
@@ -329,7 +344,7 @@ script-providers:
                   break;
                 }
               }
-              if (typeof status === 'string') rec.strinfo = strinfo(status);
+              if (typeof status === 'string') { rec.strinfo = strinfo(status); rec.skel = skeleton(status).slice(0, 161); }
             }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
               rec.err = 'STEP3 ok · 返回不是对象';

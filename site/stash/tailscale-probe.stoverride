@@ -51,6 +51,9 @@ script-providers:
           // For a string reply, the watcher also records a content-free classification (counts,
           // character classes and fixed category words only); show it under the shape.
           if (typeof rec.strinfo === 'string' && rec.strinfo) lines.push(rec.strinfo.length <= 400 ? rec.strinfo : rec.strinfo.slice(0, 400) + '…');
+          // The skeleton masks every letter/digit but keeps punctuation and spaces, so the
+          // string's structure is readable without any of its content.
+          if (typeof rec.skel === 'string' && rec.skel) lines.push('SKEL ' + (rec.skel.length <= 160 ? rec.skel : rec.skel.slice(0, 160) + '…'));
           if (typeof rec.step1 === 'string') lines.push(rec.step1);
           if (typeof rec.step2 === 'string' && rec.step2 !== rec.err) lines.push(rec.step2);
           lines.push(envLine, ver);
@@ -129,6 +132,21 @@ script-providers:
             ' · .' + n(/\./g) + ' :' + n(/:/g) + ' /' + n(/\//g) + ' -' + n(/-/g) + ' _' + n(/_/g) + ' @' + n(/@/g) +
             (flags.length ? ' · ' + flags.join(' ') : '') + ' · kw ' + (hits.length ? hits.join(' ') : '-');
         };
+        // Skeleton of a string reply: every letter becomes w, every digit d, CJK c; ASCII
+        // punctuation and spaces stay literal, tabs/newlines become t/n/r, and any other
+        // non-ASCII character is masked as o. The structure is fully visible, no content is.
+        const skeleton = s => [...s].map(ch => {
+          const c = ch.codePointAt(0);
+          if (/[A-Za-z]/.test(ch)) return 'w';
+          if (/[0-9]/.test(ch)) return 'd';
+          if (ch === ' ') return ' ';
+          if (c === 9) return 't';
+          if (c === 10) return 'n';
+          if (c === 13) return 'r';
+          if (c >= 33 && c <= 126) return ch;
+          if ((c >= 0x2e80 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff)) return 'c';
+          return 'o';
+        }).join('');
         const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
           'EPIPE', 'ECONNABORTED', 'ECANCELED', 'EPERM', 'EACCES', 'EINVAL', 'ENOENT'];
         const int = x => typeof x === 'number' && Number.isInteger(x) && Math.abs(x) < 1000000;
@@ -329,7 +347,7 @@ script-providers:
                   break;
                 }
               }
-              if (typeof status === 'string') rec.strinfo = strinfo(status);
+              if (typeof status === 'string') { rec.strinfo = strinfo(status); rec.skel = skeleton(status).slice(0, 161); }
             }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
               rec.err = 'STEP3 ok · 返回不是对象';
