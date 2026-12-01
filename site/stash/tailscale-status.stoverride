@@ -182,8 +182,9 @@ script-providers:
         const unwrap = v => {
           let layers = 0;
           while (typeof v === 'string' && layers < 3) {
+            const t = (v.charCodeAt(0) === 0xFEFF ? v.slice(1) : v).trim();
             let next;
-            try { next = JSON.parse(v); } catch (e) { break; }
+            try { next = JSON.parse(t); } catch (e) { break; }
             if (next === v) break;
             v = next;
             layers++;
@@ -478,6 +479,13 @@ script-providers:
                   if (r.error) throw r.error;
                   v = unwrap(r.value).value;
                   if (typeof v === 'string') { const p = sseParse(v); if (p) v = p; }
+                  // The ?format=json reply is the full-status candidate; if it is still a string,
+                  // record its character classes and protobuf structure so its format is visible.
+                  if (label === 'json' && typeof v === 'string') {
+                    rec.jsonStr = strinfo(v);
+                    const jp = pbWalk(v);
+                    rec.jsonPb = jp.line.slice(0, 160) + ' · bytes ' + jp.bytes + (jp.truncated ? ' · truncated' : '');
+                  }
                   tries.push(label + ' ' + shape(v, 0).slice(0, 80));
                 } catch (e) {
                   tries.push(label + ' fail ' + why(e));
@@ -486,7 +494,8 @@ script-providers:
                 let use = isStatus(v) ? v : null;
                 if (!use && v && typeof v === 'object' && !Array.isArray(v)) {
                   for (const k of Object.keys(v)) {
-                    if (k.toLowerCase() === 'tailscale' && isStatus(v[k])) { use = v[k]; break; }
+                    const kl = k.toLowerCase();
+                    if ((kl === 'tailscale' || kl === 'status') && isStatus(v[k])) { use = v[k]; break; }
                   }
                 }
                 if (use) {
