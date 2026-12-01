@@ -94,6 +94,41 @@ script-providers:
           }
           return t;
         };
+        // Classify a string reply without revealing any of its content: word and character-class
+        // counts, first/last character class, punctuation counts, charset flags, and hits against
+        // a fixed whitelist of category words. Nothing outside these fixed words and counts is
+        // stored or shown — the string may be a key or carry names, so it is never printed.
+        const STR_KW = ['not', 'unavailable', 'unsupported', 'invalid', 'unknown', 'error', 'fail', 'failed',
+          'missing', 'denied', 'forbidden', 'disabled', 'login', 'auth', 'needs', 'need', 'running', 'stopped',
+          'starting', 'empty', 'none', 'null', 'nil', 'use', 'instead', 'try', 'endpoint', 'path', 'route',
+          'method', 'allow', 'allowed', 'yet', 'please', 'should', 'must', 'cannot', 'could', 'would',
+          'proxy', 'proxies', 'tailscale', 'status', 'state', 'node', 'api', 'http', 'https', 'json', 'html',
+          'text', 'plain', 'string', 'object', 'available', 'support', 'supported', 'via', 'with', 'without',
+          'is', 'are', 'be', 'been', 'this', 'that', 'the', 'of', 'for', 'to', 'in', 'on', 'no', 'logged'];
+        const strinfo = s => {
+          const words = s.toLowerCase().match(/[a-z]+/g) || [];
+          const hits = STR_KW.filter(k => words.includes(k)).slice(0, 8);
+          let L = 0, D = 0, S = 0, C = 0, O = 0;
+          for (const ch of s) {
+            if (/[A-Za-z]/.test(ch)) L++;
+            else if (/[0-9]/.test(ch)) D++;
+            else if (/\s/.test(ch)) S++;
+            else if (/[⺀-鿿豈-﫿]/.test(ch)) C++;
+            else O++;
+          }
+          const cls = ch => ch === undefined ? 'end' : /["']/.test(ch) ? 'quote' : /[{}]/.test(ch) ? 'brace'
+            : /[\[\]]/.test(ch) ? 'bracket' : /[<>]/.test(ch) ? 'angle' : /[A-Za-z]/.test(ch) ? 'letter'
+            : /[0-9]/.test(ch) ? 'digit' : /\s/.test(ch) ? 'space' : 'other';
+          const n = re => (s.match(re) || []).length;
+          const flags = [];
+          if (/^[0-9a-f]+$/.test(s)) flags.push('hex');
+          if (/^[A-Za-z0-9_-]+$/.test(s)) flags.push('b64');
+          if (s.length > 1 && s[0] === '"' && s[s.length - 1] === '"') flags.push('quoted');
+          return 'STR words ' + words.length + ' · L' + L + ' D' + D + ' S' + S + ' C' + C + ' O' + O +
+            ' · f ' + cls(s[0]) + ' l ' + cls(s[s.length - 1]) +
+            ' · .' + n(/\./g) + ' :' + n(/:/g) + ' /' + n(/\//g) + ' -' + n(/-/g) + ' _' + n(/_/g) + ' @' + n(/@/g) +
+            (flags.length ? ' · ' + flags.join(' ') : '') + ' · kw ' + (hits.length ? hits.join(' ') : '-');
+        };
         const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
           'EPIPE', 'ECONNABORTED', 'ECANCELED', 'EPERM', 'EACCES', 'EINVAL', 'ENOENT'];
         const int = x => typeof x === 'number' && Number.isInteger(x) && Math.abs(x) < 1000000;
@@ -278,15 +313,23 @@ script-providers:
             let status = r3.value;
             rec.shape = shape(status, 0);
             // The control API may hand back unparsed JSON text (real phone, 2026-12-01: STEP3
-            // answered with a non-object). Try to read a string reply as JSON; only the parsed
-            // structure is used — the raw text is never stored or shown.
+            // answered with a 43-character string). Try to read a string reply as JSON, unwrapping
+            // up to three layers of string encoding; only a parsed object is used — the raw text
+            // is never stored or shown.
             if (typeof status === 'string') {
-              let parsed;
-              try { parsed = JSON.parse(status); } catch (e) { parsed = undefined; }
-              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                rec.parsed = 'json-string';
-                status = parsed;
+              let parsed = status;
+              for (let depth = 1; depth <= 3 && typeof parsed === 'string'; depth++) {
+                let next;
+                try { next = JSON.parse(parsed); } catch (e) { break; }
+                if (next === parsed) break;
+                parsed = next;
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  rec.parsed = depth > 1 ? 'json-string-' + depth : 'json-string';
+                  status = parsed;
+                  break;
+                }
               }
+              if (typeof status === 'string') rec.strinfo = strinfo(status);
             }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
               rec.err = 'STEP3 ok · 返回不是对象';
@@ -294,7 +337,7 @@ script-providers:
               return save(rec);
             }
             rec.ok = true;
-            rec.step3 = 'STEP3 ok' + (rec.parsed ? ' · 字符串已解析' : '');
+            rec.step3 = 'STEP3 ok' + (rec.parsed ? ' · 字符串已解析' + (rec.parsed === 'json-string' ? '' : '（' + rec.parsed.slice(-1) + ' 层）') : '');
             rec.lines = summary(status, nodes.length, probes);
             rec.color = pick(status, ['BackendState']) === 'Running' ? 'ok' : 'bad';
             return save(rec);
