@@ -48,14 +48,20 @@ script-providers:
         if (!rec || typeof rec !== 'object' || rec.v !== 1) return fail('等待采集脚本首次运行 · 请确认 Stash 已连接');
         // Age in whole minutes; a record older than 15 minutes is marked stale.
         const age = typeof rec.t === 'number' && Number.isFinite(rec.t) ? Math.max(0, Math.round((Date.now() - rec.t) / 60000)) : null;
+        // T3 marks this tile payload's generation, so a readback reveals a stale cached tile.
         const foot = (age === null ? '更新时间未知' : age === 0 ? '刚刚更新' : '更新 ' + age + ' 分钟前') +
-          (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? ' · 来源 ' + rec.type : '');
+          (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? ' · 来源 ' + rec.type : '') + ' · T3';
         const stale = age !== null && age > 15;
         if (Array.isArray(rec.lines) && rec.lines.length && rec.lines.every(x => typeof x === 'string')) {
           return $done({title: TITLE + (stale ? ' · 数据过期' : ''), content: rec.lines.concat([foot]).join('\n'),
             icon: ICON, backgroundColor: stale ? WARN : COLOR[rec.color] || WARN});
         }
-        if (typeof rec.err === 'string' && rec.err) return fail(rec.err + '\n' + foot, stale ? WARN : COLOR[rec.color] || BAD);
+        if (typeof rec.err === 'string' && rec.err) {
+          // A reply mentioning the public control-plane domain means the node has a control/auth
+          // problem of its own; show that fixed reading instead of the bare "not an object" wording.
+          const text = rec.cat === 'control-plane' ? '节点状态未知 · 应答提及控制面\n请在 Stash 节点菜单检查登录' : rec.err;
+          return fail(text + '\n' + foot, stale ? WARN : COLOR[rec.color] || BAD);
+        }
         return fail('记录不完整 · 等待下次采集\n' + foot);
       })();
   reach-tailscale-status-watch:

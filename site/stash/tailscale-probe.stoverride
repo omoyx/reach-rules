@@ -40,8 +40,9 @@ script-providers:
         const age = typeof rec.t === 'number' && Number.isFinite(rec.t) ? Math.max(0, Math.round((Date.now() - rec.t) / 60000)) : null;
         const envLine = 'ENV ' + (typeof rec.env === 'string' && /^[a-z ]{1,40}$/.test(rec.env) ? rec.env : '?') +
           ' · 采集引擎 ' + (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? rec.type : '?');
+        // T3 marks this tile payload's generation, so a readback reveals a stale cached tile.
         const ver = 'VER ' + (typeof rec.ver === 'string' && /^[\w.]{1,20}$/.test(rec.ver) ? rec.ver : 'unknown') +
-          (age === null ? '' : age === 0 ? ' · 刚刚' : ' · ' + age + ' 分钟前');
+          (age === null ? '' : age === 0 ? ' · 刚刚' : ' · ' + age + ' 分钟前') + ' · T3';
         if (rec.ok === true && typeof rec.shape === 'string') {
           return $done({title: TITLE + 'STEP3 ok', content: [rec.shape, rec.step1, rec.step2, rec.step3, ...tryLines(rec), envLine, ver].filter(x => typeof x === 'string').join('\n'),
             icon: ICON, backgroundColor: OK});
@@ -57,8 +58,10 @@ script-providers:
           // The skeleton masks every letter/digit but keeps punctuation and spaces, so the
           // string's structure is readable without any of its content.
           if (typeof rec.skel === 'string' && rec.skel) lines.push('SKEL ' + (rec.skel.length <= 160 ? rec.skel : rec.skel.slice(0, 160) + '…'));
-          // Non-ASCII code points (symbol/emoji ranges only) plus a fixed public-marker category.
-          if (typeof rec.glyph === 'string' && /^[0-9A-F? ]{1,80}$/.test(rec.glyph)) lines.push('GLYPH ' + rec.glyph + (rec.cat === 'control-plane' ? ' · cat control-plane' : ''));
+          // Non-ASCII code points (symbol/emoji ranges only) plus a fixed public-marker category;
+          // the category shows even when the reply carries no symbol code points at all.
+          const glyphOk = typeof rec.glyph === 'string' && /^[0-9A-F? ]{1,80}$/.test(rec.glyph);
+          if (glyphOk || rec.cat === 'control-plane') lines.push('GLYPH ' + (glyphOk ? rec.glyph : '-') + (rec.cat === 'control-plane' ? ' · cat control-plane' : ''));
           lines.push(...tryLines(rec));
           if (typeof rec.step1 === 'string') lines.push(rec.step1);
           if (typeof rec.step2 === 'string' && rec.step2 !== rec.err) lines.push(rec.step2);
