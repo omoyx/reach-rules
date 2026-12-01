@@ -1,28 +1,29 @@
 name: Tailscale 字段探针
 desc: 一次性诊断：采集脚本（事件+定时）分三步读控制接口，把失败步骤、错误类别与字段形状写入本机存储，面板只读展示；不显示任何值。确认后请停用。
 tiles:
-  - name: reach-tailscale-probe
+  - name: reach-tailscale-probe-99449492
     title: 探针 · 尚未刷新
     interval: 600
 cron:
   script:
-    - name: reach-tailscale-probe-watch
+    - name: reach-tailscale-probe-99449492-watch
       cron: '*/10 * * * *'
 event:
   script:
-    - name: reach-tailscale-probe-watch
+    - name: reach-tailscale-probe-99449492-watch
       event: engine-started
-    - name: reach-tailscale-probe-watch
+    - name: reach-tailscale-probe-99449492-watch
       event: network-changed
-    - name: reach-tailscale-probe-watch
+    - name: reach-tailscale-probe-99449492-watch
       event: profile-reloaded
 script-providers:
-  reach-tailscale-probe:
+  reach-tailscale-probe-99449492:
     payload: |
       (() => {
         // Reader tile for the field probe: only reads the sanitized record the probe's watcher
         // (event/cron script of this override) wrote to persistent storage. No requests, no writes.
-        const KEY = 'reach-ts:reach-tailscale-probe-watch';
+        // tailscale_tile.py rewrites KEY to the versioned watch-provider name of this override.
+        const KEY = 'reach-ts:reach-tailscale-probe-99449492-watch';
         const TITLE = '探针 · ';
         const BAD = '#C0392B', WARN = '#8E8E93', OK = '#663399';
         const ICON = 'wand.and.stars';
@@ -40,11 +41,11 @@ script-providers:
         const age = typeof rec.t === 'number' && Number.isFinite(rec.t) ? Math.max(0, Math.round((Date.now() - rec.t) / 60000)) : null;
         const envLine = 'ENV ' + (typeof rec.env === 'string' && /^[a-z ]{1,40}$/.test(rec.env) ? rec.env : '?') +
           ' · 采集引擎 ' + (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? rec.type : '?');
-        // T3 marks this tile payload's generation, so a readback reveals a stale cached tile.
+        // T4 marks this tile payload's generation, so a readback reveals a stale cached tile.
         const ver = 'VER ' + (typeof rec.ver === 'string' && /^[\w.]{1,20}$/.test(rec.ver) ? rec.ver : 'unknown') +
-          (age === null ? '' : age === 0 ? ' · 刚刚' : ' · ' + age + ' 分钟前') + ' · T3';
+          (age === null ? '' : age === 0 ? ' · 刚刚' : ' · ' + age + ' 分钟前') + ' · T4';
         if (rec.ok === true && typeof rec.shape === 'string') {
-          return $done({title: TITLE + 'STEP3 ok', content: [rec.shape, rec.step1, rec.step2, rec.step3, ...tryLines(rec), envLine, ver].filter(x => typeof x === 'string').join('\n'),
+          return $done({title: TITLE + 'STEP3 ok', content: [rec.shape, rec.step1, rec.step2, rec.step3, typeof rec.jsonPeers === 'string' ? 'JPEER ' + rec.jsonPeers.slice(0, 200) : undefined, ...tryLines(rec), envLine, ver].filter(x => typeof x === 'string').join('\n'),
             icon: ICON, backgroundColor: OK});
         }
         if (typeof rec.err === 'string' && rec.err) {
@@ -67,6 +68,8 @@ script-providers:
           // The ?format=json full-status reply, when it stayed a string: its classes and structure.
           if (typeof rec.jsonStr === 'string' && rec.jsonStr) lines.push('JSTR ' + (rec.jsonStr.length <= 300 ? rec.jsonStr : rec.jsonStr.slice(0, 300) + '…'));
           if (typeof rec.jsonPb === 'string' && rec.jsonPb) lines.push('JPB ' + (rec.jsonPb.length <= 200 ? rec.jsonPb : rec.jsonPb.slice(0, 200) + '…'));
+          // Lossy-protobuf field tree of that reply: field numbers and counts behind the peer reading.
+          if (typeof rec.jsonPeers === 'string' && rec.jsonPeers) lines.push('JPEER ' + rec.jsonPeers.slice(0, 200));
           lines.push(...tryLines(rec));
           if (typeof rec.step1 === 'string') lines.push(rec.step1);
           if (typeof rec.step2 === 'string' && rec.step2 !== rec.err) lines.push(rec.step2);
@@ -75,7 +78,7 @@ script-providers:
         }
         return fail('记录不完整');
       })();
-  reach-tailscale-probe-watch:
+  reach-tailscale-probe-99449492-watch:
     payload: |
       (() => {
         // Collector for the Tailscale tiles. The tile engine on iOS 5.0.0 has no $httpAPI
@@ -255,8 +258,163 @@ script-providers:
           }
           return {line: out.join(' '), bytes: b.length, truncated, varints};
         };
-        // ipn.State enum values (Tailscale's public backend-state numbering).
-        const PB_STATE = {0: '无状态', 1: '被占用', 2: '需要登录', 3: '等待授权', 4: '未连接', 5: '启动中', 6: '运行中'};
+        // The ?format=json reply (real phone, 2026-12-02, 2818 chars) is the SAME protobuf, longer,
+        // and it reached JS decoded as UTF-8 with replacement: pbWalk read field 8 as "L253", i.e.
+        // U+FFFD (0xFFFD & 0xFF = 0xFD) + 0x01, and then hit a bogus wire type — a 2-byte length
+        // varint whose first byte (>= 0x80) was replaced. Raw key bytes become U+FFFD or stray
+        // multi-byte characters (the one CJK char). pbLossy rebuilds the field tree anyway: each
+        // character carries a byte-width range (ASCII 1, U+FFFD 1..3, other non-ASCII its exact
+        // UTF-8 width; a string without chars above 0xFF is treated as exact latin1 bytes), a
+        // length whose low bits were lost becomes a range, and the parse backtracks over the
+        // candidate field ends until the whole message parses. Serializers (Go, Swift) emit
+        // fields in ascending number order — the real reply reads 1,2,5,7,8 — so a parse whose
+        // field numbers go down is rejected; that pins the ends a lost length byte left open.
+        // Only field numbers, wire types,
+        // small varints and counts come out; contents are never kept.
+        const pbLossy = s => {
+          const cps = [...s];
+          const utf8 = cps.some(ch => ch.codePointAt(0) > 0xFF);
+          const C = cps.map(ch => {
+            const c = ch.codePointAt(0);
+            if (c < 0x80 || !utf8) return {b: c & 0xFF, lo: 1, hi: 1};
+            if (c === 0xFFFD) return {b: -1, lo: 1, hi: 3};
+            const w = c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+            return {b: -1, lo: w, hi: w};
+          });
+          // A varint; a replaced character stands for one byte >= 0x80 with unknown low bits.
+          const readVar = (i, end) => {
+            let lo = 0, hi = 0, mul = 1, exact = true;
+            while (i < end && mul < Math.pow(2, 49)) {
+              const c = C[i++];
+              if (c.b < 0) { hi += 127 * mul; exact = false; mul *= 128; continue; }
+              lo += (c.b & 0x7F) * mul; hi += (c.b & 0x7F) * mul;
+              if (c.b < 0x80) return {v: exact ? lo : null, lo, hi, next: i};
+              mul *= 128;
+            }
+            return null;
+          };
+          // Every parse of a message is ranked by what it had to guess: one point per damaged tag
+          // plus, for a damaged tag read as anything but a varint, one per content character
+          // (fewer wins). An exact reading beats one that explains bytes away as damaged fields,
+          // and a run of damaged bool tags is not swallowed as one fixed-width field.
+          let budget = 3000000;
+          const fields = (start, end) => {
+            const memo = new Map();
+            const go = (pos, last) => {
+              if (pos === end) return {cost: 0, item: null, rest: null};
+              const mk = pos + ':' + last;
+              if (memo.has(mk)) return memo.get(mk);
+              let res = null;
+              const offer = (item, r) => {
+                if (!r) return;
+                const cost = r.cost + (item.f === null ? 1 + (item.wt === 0 ? 0 : item.e - item.s) : 0);
+                if (!res || cost < res.cost) res = {cost, item, rest: r};
+              };
+              const t = --budget > 0 ? readVar(pos, end) : null;
+              // A tag of a field >= 16 is two bytes; lossy decoding can lose its first byte, and
+              // with it the wire type and the low field bits. Such a field keeps only its number
+              // range (lab 'lo-hi') and every wire type is tried. Field numbers stay below 2048.
+              const fLo = t ? Math.floor(t.lo / 8) : 0, fHi = t ? Math.floor(t.hi / 8) : 0;
+              const opts = !t || t.lo < 8 || fHi >= 2048 || fHi < last ? []
+                : t.v !== null ? [t.v % 8] : [0, 2, 5, 1];
+              const f = t && t.v !== null ? fLo : null, at = Math.max(fLo, last);
+              const lab = f !== null ? String(f) : fLo + '-' + fHi;
+              for (const wt of opts) {
+                if (wt === 0) {
+                  const x = readVar(t.next, end);
+                  if (x) offer({f, lab, wt, v: x.v}, go(x.next, at));
+                } else if (wt === 1 || wt === 2 || wt === 5) {
+                  let lo = wt === 1 ? 8 : 4, hi = lo, from = t.next;
+                  if (wt === 2) {
+                    const l = readVar(t.next, end);
+                    if (l) { lo = l.lo; hi = l.hi; from = l.next; } else lo = hi = -1;
+                  }
+                  // Candidate ends whose content byte range meets the length range. A length that
+                  // lost its low bits is >= 128 bytes — in a status reply that is a sub-message
+                  // (Self, a peer), so its content must parse as one; on a tie the longest wins.
+                  const ends = [];
+                  let mn = 0, mx = 0;
+                  for (let e = from; lo >= 0 && e <= end && mn <= hi; e++) {
+                    if (mx >= lo) ends.push(e);
+                    if (e < end) { mn += C[e].lo; mx += C[e].hi; }
+                  }
+                  if (lo !== hi) ends.reverse();
+                  for (const e of ends) {
+                    if (lo !== hi && !(e > from && fields(from, e))) continue;
+                    offer({f, lab, wt, s: from, e}, go(e, at));
+                  }
+                }
+              }
+              memo.set(mk, res);
+              return res;
+            };
+            const r = go(start, 0);
+            if (!r) return null;
+            const out = [];
+            for (let n = r; n && n.item; n = n.rest) out.push(n.item);
+            return out;
+          };
+          return {top: fields(0, C.length), fields, bad: C.filter(c => c.lo !== c.hi).length, utf8};
+        };
+        // Read node state and peers out of the lossy-decoded full status. The peer list is the
+        // top-level repeated length-delimited field whose items all parse as sub-messages with at
+        // least three fields (most items wins, then most characters). proto3 omits false bools, so
+        // a peer's online flag is a varint 1 present only when true. Stash's schema is private, so
+        // the online field is inferred as the lowest-numbered bool field across peers (Tailscale's
+        // PeerStatus lists Online before ExitNode/Active/InNetworkMap/…). When that field's tag was
+        // damaged it is only known as a number range that may hold several bools; then the peers
+        // with the most true bools in that range count as online, and if every peer has the same
+        // count the online number is left unknown rather than guessed. The record keeps the
+        // inference visible (field numbers and counts only) for real-device readback.
+        const pbStatus = s => {
+          const p = pbLossy(s);
+          if (!p.top) return {ok: false, diag: 'unparsed · lossy ' + p.bad + ' · ' + (p.utf8 ? 'utf8' : 'latin1')};
+          const varints = {}, groups = {};
+          for (const x of p.top) {
+            if (x.f === null) continue;
+            if (x.wt === 0 && x.v !== null && !(x.f in varints)) varints[x.f] = x.v;
+            if (x.wt === 2) (groups[x.f] = groups[x.f] || []).push(x);
+          }
+          let best = null;
+          for (const f of Object.keys(groups)) {
+            const items = groups[f].map(x => ({chars: x.e - x.s, sub: p.fields(x.s, x.e)}));
+            if (!items.every(it => it.sub && it.sub.length >= 3)) continue;
+            const size = items.reduce((a, it) => a + it.chars, 0);
+            if (!best || items.length > best.items.length || (items.length === best.items.length && size > best.size)) best = {f, items, size};
+          }
+          const out = {ok: true, varints, top: p.top.length, online: null};
+          if (!best) { out.diag = 'fields ' + p.top.length + ' · no peer group · lossy ' + p.bad; return out; }
+          // Per label: how many true bools each peer carries; exact fields holding other values are not bools.
+          const per = {}, nonBool = new Set(), lows = {};
+          best.items.forEach((it, i) => {
+            for (const x of it.sub) {
+              if (x.wt !== 0) continue;
+              lows[x.lab] = parseInt(x.lab, 10);
+              if (x.v === 0 || x.v === 1) { per[x.lab] = per[x.lab] || best.items.map(() => 0); per[x.lab][i] += x.v; }
+              else if (x.f !== null) nonBool.add(x.lab);
+            }
+          });
+          const labs = Object.keys(per).filter(l => !nonBool.has(l)).sort((a, b) => lows[a] - lows[b] || a.length - b.length);
+          const word = l => {
+            const c = per[l], ones = c.filter(n => n > 0).length;
+            return l.includes('-') ? l + ':' + Math.min(...c) + '..' + Math.max(...c) : l + ':' + ones;
+          };
+          out.total = best.items.length;
+          if (labs.length) {
+            const l = labs[0], c = per[l], max = Math.max(...c), min = Math.min(...c);
+            if (!l.includes('-')) out.online = c.filter(n => n > 0).length;
+            else if (max > min) out.online = c.filter(n => n === max).length;
+            out.onlineField = l;
+          }
+          out.diag = 'fields ' + p.top.length + ' · peers f' + best.f + ' x' + best.items.length +
+            ' · bools ' + (labs.length ? labs.slice(0, 6).map(word).join(' ') : '-') +
+            ' · online ' + (labs.length ? 'f' + labs[0] + (out.online === null ? '?' : '') : '?') + ' · lossy ' + p.bad;
+          return out;
+        };
+        // Backend-state numbering of the state varint (field 5). ipn.State would read 1 as
+        // "in use by another user", but the real phone answers 5:v1 while the node is online
+        // (user confirmed in the node menu, 2026-12-02), so 1 is read as connected (inferred).
+        const PB_STATE = {0: '无状态', 1: '已连接', 2: '需要登录', 3: '等待授权', 4: '未连接', 5: '启动中', 6: '运行中'};
         const isStatus = v => !!v && typeof v === 'object' && !Array.isArray(v) &&
           (pick(v, ['BackendState']) !== undefined || pick(v, ['Peers', 'Peer']) !== undefined);
         const CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ENETDOWN',
@@ -490,6 +648,20 @@ script-providers:
                     rec.jsonStr = strinfo(v);
                     const jp = pbWalk(v);
                     rec.jsonPb = jp.line.slice(0, 160) + ' · bytes ' + jp.bytes + (jp.truncated ? ' · truncated' : '');
+                    const ps = pbStatus(v);
+                    rec.jsonPeers = ps.diag;
+                    if (ps.ok && typeof ps.total === 'number') {
+                      tries.push(label + ' ' + shape(v, 0).slice(0, 80));
+                      const sv = ps.varints[5];
+                      const state = typeof sv === 'number' && Object.prototype.hasOwnProperty.call(PB_STATE, sv) ? PB_STATE[sv] : '状态未知';
+                      rec.tries = tries;
+                      rec.ok = true;
+                      rec.step3 = 'STEP3 ok · 备用接口 json（protobuf）';
+                      rec.lines = ['节点 ' + state + (nodes.length > 1 ? ' · 节点重复 ' + nodes.length : ''),
+                        ps.online === null ? 'Peers 共 ' + ps.total + ' · 在线数待确认' : 'Peers 在线 ' + ps.online + '/' + ps.total + ' · 推断'];
+                      rec.color = ['已连接', '运行中'].includes(state) ? 'ok' : 'warn';
+                      return save(rec);
+                    }
                   }
                   tries.push(label + ' ' + shape(v, 0).slice(0, 80));
                 } catch (e) {
