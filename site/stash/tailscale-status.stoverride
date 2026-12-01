@@ -5,7 +5,7 @@ arguments:
   targets:
     type: input
     title: 私网目标（可留空）
-    description: 形如 名称=主机名[:端口]，多个用逗号分隔；只显示该设备在 Tailnet 内是否在线，不发起探测。留空则只显示节点状态。
+    description: 可选。留空则列出前 3 台 peer 设备的系统类别与在线状态（不显示设备名）；也可填 名称=主机名[:端口]，多个用逗号分隔，改为只显示点名设备的在线状态。不发起探测。
     default: ''
 tiles:
   - name: reach-tailscale-status
@@ -79,6 +79,10 @@ script-providers:
 
         // Turn the node status into display lines. Only fixed words, counts and small numbers
         // are emitted; values returned by the control API are compared, never printed.
+        // With no targets named, up to three peers are listed by their OS class and online
+        // state, so the tile answers "who is on the tailnet" without any manual configuration.
+        const OS_CLASS = {macos: 'Mac', ios: 'iOS', ipados: 'iPadOS', tvos: 'tvOS', linux: 'Linux',
+          windows: 'Windows', android: 'Android', freebsd: 'FreeBSD', openbsd: 'OpenBSD'};
         const lines = (status, found, probes) => {
           const state = pick(status, ['BackendState']);
           const known = typeof state === 'string' && Object.prototype.hasOwnProperty.call(STATE, state);
@@ -109,6 +113,16 @@ script-providers:
               return wanted.some(h => names.includes(h) || ips.some(ip => ip.split('/')[0] === h));
             });
             out.push(probe.label + ' ' + (match.length ? match.every(p => pick(p, ['Online']) === true) ? '在线' : '离线' : '不在当前 Tailnet'));
+          }
+          // No targets named: show the first three peers as their OS class and online state.
+          // A name is never printed; an OS outside the fixed list shows as a question mark.
+          if (!probes.length) {
+            for (const p of list.slice(0, 3)) {
+              const osRaw = pick(p, ['OS']);
+              const os = typeof osRaw === 'string' ? OS_CLASS[osRaw.toLowerCase()] : undefined;
+              out.push('设备 ' + (os || '?') + ' ' + (pick(p, ['Online']) === true ? '在线' : '离线'));
+            }
+            if (list.length > 3) out.push('其余 ' + (list.length - 3) + ' 台未列出');
           }
           return out;
         };

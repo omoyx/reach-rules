@@ -92,11 +92,20 @@ script-providers:
         };
         const ICON = "wand.and.stars";
         const BAD = "#C0392B", WARN = "#8E8E93", OK = "#663399";
+        // Globals the tile engine may provide. Only their presence is reported, as fixed words.
+        const envLine = () => {
+          const names = [];
+          if (typeof $httpClient === "object" && $httpClient) names.push("http");
+          if (typeof $persistentStore === "object" && $persistentStore) names.push("store");
+          if (typeof $notification === "object" && $notification) names.push("notify");
+          if (typeof $utils === "object" && $utils) names.push("utils");
+          return "ENV " + (names.length ? names.join(" ") : "none");
+        };
         (async () => {
           if (typeof $httpAPI !== "function") {
             // The same reading on every line, so it survives a tile that shows one line only.
             const no = "STEP1 no-api · 脚本环境没有 $httpAPI";
-            return $done({title: TITLE + no, content: [no, "STEP2 no-api", "STEP3 no-api", version()].join("\n"), icon: ICON, backgroundColor: BAD});
+            return $done({title: TITLE + no, content: [no, "STEP2 no-api", "STEP3 no-api", envLine(), version()].join("\n"), icon: ICON, backgroundColor: BAD});
           }
           let proxies = null;
           let first;
