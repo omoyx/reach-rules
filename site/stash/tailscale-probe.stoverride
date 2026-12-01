@@ -57,6 +57,8 @@ script-providers:
           // The skeleton masks every letter/digit but keeps punctuation and spaces, so the
           // string's structure is readable without any of its content.
           if (typeof rec.skel === 'string' && rec.skel) lines.push('SKEL ' + (rec.skel.length <= 160 ? rec.skel : rec.skel.slice(0, 160) + '…'));
+          // Non-ASCII code points (symbol/emoji ranges only) plus a fixed public-marker category.
+          if (typeof rec.glyph === 'string' && /^[0-9A-F? ]{1,80}$/.test(rec.glyph)) lines.push('GLYPH ' + rec.glyph + (rec.cat === 'control-plane' ? ' · cat control-plane' : ''));
           lines.push(...tryLines(rec));
           if (typeof rec.step1 === 'string') lines.push(rec.step1);
           if (typeof rec.step2 === 'string' && rec.step2 !== rec.err) lines.push(rec.step2);
@@ -151,6 +153,21 @@ script-providers:
           if ((c >= 0x2e80 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff)) return 'c';
           return 'o';
         }).join('');
+        // Code points of the non-ASCII characters, but only inside fixed symbol/emoji ranges
+        // (general punctuation, dingbats, variation selectors, half/fullwidth forms, emoji).
+        // Anything else — letters of any script, CJK — is masked as '?', so no name can leak.
+        const glyph = s => {
+          const out = [];
+          for (const ch of s) {
+            const c = ch.codePointAt(0);
+            if (c < 128) continue;
+            const ok = (c >= 0x2000 && c <= 0x2bff) || (c >= 0xfe00 && c <= 0xfe0f) ||
+              (c >= 0xff00 && c <= 0xffef) || (c >= 0x1f000 && c <= 0x1faff);
+            out.push(ok ? c.toString(16).toUpperCase() : '?');
+            if (out.length >= 8) break;
+          }
+          return out.join(' ');
+        };
         // Parse a string reply as JSON, unwrapping up to three layers of string encoding.
         // Returns the final value and how many layers were parsed; raw text is never kept.
         const unwrap = v => {
@@ -362,6 +379,9 @@ script-providers:
               } else {
                 rec.strinfo = strinfo(status);
                 rec.skel = skeleton(status).slice(0, 161);
+                rec.glyph = glyph(status);
+                // Fixed public markers only: Tailscale's well-known control domain, not user data.
+                if (status.includes('controlplane.tailscale.com')) rec.cat = 'control-plane';
               }
             }
             if (!status || typeof status !== 'object' || Array.isArray(status)) {
@@ -370,8 +390,9 @@ script-providers:
               // the first status object found. Only fixed labels and shape words are recorded —
               // never the node name in a path, never a value.
               const enc = encodeURIComponent(node);
-              const CANDIDATES = [['proxy', '/proxies/' + enc], ['root', '/tailscale'], ['root-status', '/tailscale/status'],
-                ['stash', '/stash/tailscale'], ['node-status', '/proxies/' + enc + '/tailscale/status']];
+              // Undocumented paths answered HTTP 405 on the real phone (2026-12-02): $httpAPI
+              // only exposes documented endpoints. Try the remaining documented read-only ones.
+              const CANDIDATES = [['info', '/proxies/' + enc + '/info'], ['display', '/stash/proxy/display/v2']];
               const tries = [];
               for (const [label, path] of CANDIDATES) {
                 let v;
