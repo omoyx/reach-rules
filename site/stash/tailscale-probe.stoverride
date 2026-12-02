@@ -1,29 +1,29 @@
 name: Tailscale 字段探针
 desc: 一次性诊断：采集脚本（事件+定时）分三步读控制接口，把失败步骤、错误类别与字段形状写入本机存储，面板只读展示；不显示任何值。确认后请停用。
 tiles:
-  - name: reach-tailscale-probe-46c6c7c5
+  - name: reach-tailscale-probe-44467374
     title: 探针 · 尚未刷新
     interval: 600
 cron:
   script:
-    - name: reach-tailscale-probe-46c6c7c5-watch
+    - name: reach-tailscale-probe-44467374-watch
       cron: '*/10 * * * *'
 event:
   script:
-    - name: reach-tailscale-probe-46c6c7c5-watch
+    - name: reach-tailscale-probe-44467374-watch
       event: engine-started
-    - name: reach-tailscale-probe-46c6c7c5-watch
+    - name: reach-tailscale-probe-44467374-watch
       event: network-changed
-    - name: reach-tailscale-probe-46c6c7c5-watch
+    - name: reach-tailscale-probe-44467374-watch
       event: profile-reloaded
 script-providers:
-  reach-tailscale-probe-46c6c7c5:
+  reach-tailscale-probe-44467374:
     payload: |
       (() => {
         // Reader tile for the field probe: only reads the sanitized record the probe's watcher
         // (event/cron script of this override) wrote to persistent storage. No requests, no writes.
         // tailscale_tile.py rewrites KEY to the versioned watch-provider name of this override.
-        const KEY = 'reach-ts:reach-tailscale-probe-46c6c7c5-watch';
+        const KEY = 'reach-ts:reach-tailscale-probe-44467374-watch';
         const TITLE = '探针 · ';
         const BAD = '#C0392B', WARN = '#8E8E93', OK = '#663399';
         const ICON = 'wand.and.stars';
@@ -41,9 +41,9 @@ script-providers:
         const age = typeof rec.t === 'number' && Number.isFinite(rec.t) ? Math.max(0, Math.round((Date.now() - rec.t) / 60000)) : null;
         const envLine = 'ENV ' + (typeof rec.env === 'string' && /^[a-z ]{1,40}$/.test(rec.env) ? rec.env : '?') +
           ' · 采集引擎 ' + (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? rec.type : '?');
-        // T5 marks this tile payload's generation, so a readback reveals a stale cached tile.
+        // T6 marks this tile payload's generation, so a readback reveals a stale cached tile.
         const ver = 'VER ' + (typeof rec.ver === 'string' && /^[\w.]{1,20}$/.test(rec.ver) ? rec.ver : 'unknown') +
-          (age === null ? '' : age === 0 ? ' · 刚刚' : ' · ' + age + ' 分钟前') + ' · T5';
+          (age === null ? '' : age === 0 ? ' · 刚刚' : ' · ' + age + ' 分钟前') + ' · T6';
         // JSTRUCT: the peer group's per-field diagnostic — field numbers, string-field counts,
         // length ranges and content-class totals (os/dns/ip/host/other), plus which field was read
         // as name/OS. It carries NO names and NO contents, so a readback pins the real name/OS field
@@ -85,7 +85,7 @@ script-providers:
         }
         return fail('记录不完整');
       })();
-  reach-tailscale-probe-46c6c7c5-watch:
+  reach-tailscale-probe-44467374-watch:
     payload: |
       (() => {
         // Collector for the Tailscale tiles. The tile engine on iOS 5.0.0 has no $httpAPI
@@ -380,12 +380,13 @@ script-providers:
           : hostish(s) ? 'h' : 'z';
         // A display name: control characters dropped, at most 24 characters.
         const cleanName = s => [...s].filter(ch => ch.codePointAt(0) >= 0x20 && ch.codePointAt(0) !== 0x7f).slice(0, 24).join('').trim();
-        // Name, OS class and online flag of every peer. The field that carries each class is the one
-        // where most peers hold that class (ties: lowest field number). A peer's name is the first
-        // label of its MagicDNS name, else its host-like field; addresses, keys and the tailnet suffix
-        // are never kept. The returned struct line is content-free: field labels, counts, character
-        // length ranges and class counts only — it is what the probe shows instead of names.
-        const pbPeers = (p, items, onl) => {
+        // Name, OS class and online flag of every peer, plus the exit-node flag. The field that
+        // carries each class is the one where most peers hold that class (ties: lowest field number).
+        // A peer's name is the first label of its MagicDNS name, else its host-like field; addresses,
+        // keys and the tailnet suffix are never kept. The returned struct line is content-free: field
+        // labels, counts, character length ranges, class counts and the exit-candidate field number
+        // only — it is what the probe shows instead of names.
+        const pbPeers = (p, items, onl, exitIdx, exitField) => {
           const pstr = items.map(it => it.sub.filter(x => x.wt === 2).map(x => {
             const s = p.cps.slice(x.s, x.e).join('');
             return {lab: x.lab, s, len: x.e - x.s, c: strClass(s)};
@@ -405,7 +406,10 @@ script-providers:
             if (dns) nd++; else if (host) nh++;
             if (os) no++;
             const name = cleanName(dns ? dns.split('.')[0] : host || '');
-            return {n: name || '?', o: os ? osWord(os) : '?', on: onl(i)};
+            const peer = {n: name || '?', o: os ? osWord(os) : '?', on: onl(i)};
+            // x marks the peer inferred as the exit node: a boolean flag only, never a name.
+            if (i === exitIdx) peer.x = true;
+            return peer;
           });
           const rank = x => x.on === true ? 0 : x.on === null ? 1 : 2;
           peers.sort((a, b) => rank(a) - rank(b) || (a.n === '?') - (b.n === '?') ||
@@ -414,7 +418,8 @@ script-providers:
           const struct = (order.length ? order.slice(0, 12).map(l => {
             const k = lab[l];
             return l + ':' + k.n + ' L' + k.lo + '-' + k.hi + ['o', 'd', 'i', 'h', 'z'].filter(c => k[c]).map(c => ' ' + c + k[c]).join('');
-          }).join(' · ') : 'strings 0') + ' · name dns ' + f(dnsLab) + ' ' + nd + ' host ' + f(hostLab) + ' ' + nh + ' · os ' + f(osLab) + ' ' + no;
+          }).join(' · ') : 'strings 0') + ' · name dns ' + f(dnsLab) + ' ' + nd + ' host ' + f(hostLab) + ' ' + nh +
+            ' · os ' + f(osLab) + ' ' + no + ' · exit ' + f(exitField);
           return {peers: peers.slice(0, 200), struct};
         };
         // Read node state and peers out of the lossy-decoded full status. The peer list is the
@@ -468,12 +473,24 @@ script-providers:
             else if (max > min) { out.online = c.filter(n => n === max).length; onl = i => c[i] === max; }
             out.onlineField = l;
           }
-          const pp = pbPeers(p, best.items, onl);
+          // Exit-node candidate: an exit node is singular, so among the per-peer bool fields other
+          // than the online field, the one true on exactly one peer identifies it (an inference, not
+          // a schema fact). A field damaged into a number range cannot name one field, so it is
+          // skipped; if several candidates remain, the lowest field number wins. Only the field
+          // NUMBER is kept in the diagnostic — a name would leave the device in a probe readback.
+          let exitField = null, exitIdx = -1;
+          for (const l of labs) {
+            if (l === out.onlineField || l.includes('-')) continue;
+            const hits = per[l].map((n, i) => n > 0 ? i : -1).filter(i => i >= 0);
+            if (hits.length === 1) { exitField = l; exitIdx = hits[0]; break; }
+          }
+          const pp = pbPeers(p, best.items, onl, exitIdx, exitField);
           out.peers = pp.peers;
           out.struct = pp.struct;
           out.diag = 'fields ' + p.top.length + ' · peers f' + best.f + ' x' + best.items.length +
             ' · bools ' + (labs.length ? labs.slice(0, 6).map(word).join(' ') : '-') +
-            ' · online ' + (labs.length ? 'f' + labs[0] + (out.online === null ? '?' : '') : '?') + ' · lossy ' + p.bad;
+            ' · online ' + (labs.length ? 'f' + labs[0] + (out.online === null ? '?' : '') : '?') +
+            ' · exit ' + (exitField === null ? '-' : 'f' + exitField) + ' · lossy ' + p.bad;
           return out;
         };
         // Backend-state numbering of the state varint (field 5). ipn.State would read 1 as
