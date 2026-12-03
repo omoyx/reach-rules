@@ -1,0 +1,170 @@
+# MIT License
+# 
+# Copyright (c) 2018-2019 V2Ray
+# 
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+# 
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+name: 平台分流
+desc: 需同时启用 四池分组；替换基础配置规则，最终直连。
+proxy-groups:
+- name: AI
+  type: select
+  proxies:
+  - 美国
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 韩国
+  - 欧洲
+  - nexitally
+  - jms
+  - fastnode
+  - oracle
+  - 大流量下载
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/AI.png
+- name: 流媒体
+  type: select
+  proxies:
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 韩国
+  - 美国
+  - 欧洲
+  - nexitally
+  - jms
+  - fastnode
+  - oracle
+  - 大流量下载
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Streaming.png
+- name: 社交媒体
+  type: select
+  proxies:
+  - 美国
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 韩国
+  - 欧洲
+  - nexitally
+  - jms
+  - fastnode
+  - oracle
+  - 大流量下载
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/X.png
+- name: 通用代理
+  type: select
+  proxies:
+  - 香港
+  - 台湾
+  - 日本
+  - 新加坡
+  - 韩国
+  - 美国
+  - 欧洲
+  - nexitally
+  - jms
+  - fastnode
+  - oracle
+  - 大流量下载
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+rule-providers:
+  svc-v1-ai-category:
+    url: https://omoyx.github.io/reach-rules/releases/20261124T201712398696Z-5d603be8d861/rules/ai-category.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+  svc-v1-netflix:
+    url: https://omoyx.github.io/reach-rules/releases/20261124T201712398696Z-5d603be8d861/rules/netflix.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+  svc-v1-youtube:
+    url: https://omoyx.github.io/reach-rules/releases/20261124T201712398696Z-5d603be8d861/rules/youtube.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+  svc-v1-spotify:
+    url: https://omoyx.github.io/reach-rules/releases/20261124T201712398696Z-5d603be8d861/rules/spotify.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+  svc-v1-proxy:
+    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@ad86e940f9047e2296c2f14074c33768de6715e9/proxy.txt
+    behavior: domain
+    format: yaml
+    interval: 86400
+  svc-v1-twitter:
+    url: https://omoyx.github.io/reach-rules/releases/20261128T035745654254Z-65d81c491f3d/rules/twitter.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+  svc-v1-reddit:
+    url: https://omoyx.github.io/reach-rules/releases/20261128T035745654254Z-65d81c491f3d/rules/reddit.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+  svc-v1-threads:
+    url: https://omoyx.github.io/reach-rules/releases/20261128T035745654254Z-65d81c491f3d/rules/threads.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
+rules: #!replace
+# 自维护：个人直连例外（优先于下方社区规则）
+- DOMAIN-SUFFIX,f3322.net,DIRECT
+- DOMAIN-SUFFIX,synology.me,DIRECT
+# 基础直连
+- DOMAIN,localhost,DIRECT
+- DOMAIN-SUFFIX,local,DIRECT
+- IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+- IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+- IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+- IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+- IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
+- IP-CIDR6,::1/128,DIRECT,no-resolve
+- IP-CIDR6,fc00::/7,DIRECT,no-resolve
+- IP-CIDR6,fe80::/10,DIRECT,no-resolve
+# 社区规则及服务分流
+- RULE-SET,svc-v1-ai-category,AI
+- DOMAIN-SUFFIX,1drv.com,DIRECT
+- DOMAIN-SUFFIX,1drv.ms,DIRECT
+- DOMAIN-SUFFIX,livefilestore.com,DIRECT
+- DOMAIN-SUFFIX,onedrive.co,DIRECT
+- DOMAIN-SUFFIX,onedrive.co.uk,DIRECT
+- DOMAIN-SUFFIX,onedrive.com,DIRECT
+- DOMAIN-SUFFIX,onedrive.eu,DIRECT
+- DOMAIN-SUFFIX,onedrive.net,DIRECT
+- DOMAIN-SUFFIX,onedrive.org,DIRECT
+- DOMAIN-SUFFIX,onedrive.live.com,DIRECT
+- DOMAIN-SUFFIX,storage.live.com,DIRECT
+- DOMAIN-SUFFIX,icloud-content.com,DIRECT
+- DOMAIN-SUFFIX,icloud-content.com.cn,DIRECT
+- RULE-SET,svc-v1-netflix,流媒体
+- RULE-SET,svc-v1-youtube,流媒体
+- RULE-SET,svc-v1-spotify,流媒体
+- RULE-SET,svc-v1-twitter,社交媒体
+- RULE-SET,svc-v1-reddit,社交媒体
+- RULE-SET,svc-v1-threads,社交媒体
+# 自维护：代理例外（优先于兜底集合）
+- DOMAIN-SUFFIX,onorca.dev,通用代理
+- DOMAIN-SUFFIX,relay.orca.dev,通用代理
+- RULE-SET,svc-v1-proxy,通用代理
+- MATCH,DIRECT
