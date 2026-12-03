@@ -13,4 +13,3 @@ direct) and needs the four-pool groups override enabled alongside it; its owned 
 send the Orca relay domains through the general proxy group. The Tailscale
 node override joins the current tailnet with interactive sign-in and no keys: peer UDP goes
 direct while control plane/DERP dial through the policy group named in its `dialer` argument.
-The Tailscale probe and status tiles are read-only: they query the local control API and show only state words.
