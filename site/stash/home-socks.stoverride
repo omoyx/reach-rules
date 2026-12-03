@@ -7,7 +7,6 @@ arguments:
     title: 家庭 SOCKS 的 Tailscale 地址
     description: 填家庭设备的 Tailscale 地址，仅保存在本机；端口固定 1080。先确认当前 Tailnet 能访问该服务。
     required: true
-    default: ''
 proxies:
   - name: 回家 SOCKS
     type: socks5
