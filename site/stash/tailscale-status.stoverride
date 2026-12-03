@@ -8,34 +8,34 @@ arguments:
     description: 可选。留空则列出每台 peer 的设备名、系统类别与在线状态（设备名只在本机展示）；也可填 名称=主机名[:端口]，多个用逗号分隔，改为只显示点名设备的在线状态。不发起探测。
     default: ''
 tiles:
-  - name: reach-tailscale-status-4103167a
+  - name: reach-tailscale-status-bb8b3d61
     title: Tailscale · 尚未刷新
     interval: 300
 cron:
   script:
-    - name: reach-tailscale-status-4103167a-watch
+    - name: reach-tailscale-status-bb8b3d61-watch
       cron: '*/5 * * * *'
       argument: '${args.targets}'
 event:
   script:
-    - name: reach-tailscale-status-4103167a-watch
+    - name: reach-tailscale-status-bb8b3d61-watch
       event: engine-started
       argument: '${args.targets}'
-    - name: reach-tailscale-status-4103167a-watch
+    - name: reach-tailscale-status-bb8b3d61-watch
       event: network-changed
       argument: '${args.targets}'
-    - name: reach-tailscale-status-4103167a-watch
+    - name: reach-tailscale-status-bb8b3d61-watch
       event: profile-reloaded
       argument: '${args.targets}'
 script-providers:
-  reach-tailscale-status-4103167a:
+  reach-tailscale-status-bb8b3d61:
     payload: |
       (() => {
         // Reader tile: the tile engine on iOS 5.0.0 has no $httpAPI, so this script only reads
         // the sanitized record the watcher (event/cron script of this override) wrote to
         // persistent storage. It issues no requests and writes nothing.
         // tailscale_tile.py rewrites KEY to the versioned watch-provider name of this override.
-        const KEY = 'reach-ts:reach-tailscale-status-4103167a-watch';
+        const KEY = 'reach-ts:reach-tailscale-status-bb8b3d61-watch';
         const TITLE = 'Tailscale 节点状态';
         const WARN = '#8E8E93', BAD = '#C0392B', OK = '#1F7A4D';
         const ICON = 'point.3.connected.trianglepath.dotted';
@@ -49,9 +49,9 @@ script-providers:
         if (!rec || typeof rec !== 'object' || rec.v !== 1) return fail('等待采集脚本首次运行 · 请确认 Stash 已连接');
         // Age in whole minutes; a record older than 15 minutes is marked stale.
         const age = typeof rec.t === 'number' && Number.isFinite(rec.t) ? Math.max(0, Math.round((Date.now() - rec.t) / 60000)) : null;
-        // T6 marks this tile payload's generation, so a readback reveals a stale cached tile.
+        // T7 marks this tile payload's generation, so a readback reveals a stale cached tile.
         const foot = (age === null ? '更新时间未知' : age === 0 ? '刚刚更新' : '更新 ' + age + ' 分钟前') +
-          (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? ' · 来源 ' + rec.type : '') + ' · T6';
+          (typeof rec.type === 'string' && ['event', 'cron'].includes(rec.type) ? ' · 来源 ' + rec.type : '') + ' · T7';
         const stale = age !== null && age > 15;
         // One row per peer, grouped into an online and an offline section (and a neutral section when
         // the online flag could not be inferred), each section header carrying its count. An emoji
@@ -59,13 +59,21 @@ script-providers:
         // Names are on-device local display data the user consented to; they come only from the
         // locally written record, are shown only here, and never leave the phone. The list is capped
         // so a very large tailnet stays readable, with an overflow count for the rest.
+        // The LOCAL node gets its own row above the groups (the summary's peer count stays
+        // peers-only: Self is not a peer), so the machine you are holding cannot be missing from
+        // its own tile.
         const CAP = 20;
         const OS_EMOJI = {Mac: '💻', iOS: '📱', iPadOS: '📱', Android: '🤖', Linux: '🐧', Windows: '🖥', tvOS: '📺'};
         const osEmoji = o => typeof o === 'string' && Object.prototype.hasOwnProperty.call(OS_EMOJI, o) ? OS_EMOJI[o] : '❔';
+        const safe = s => (typeof s === 'string' ? s : '?').replace(/[\r\n\t]/g, ' ').slice(0, 24) || '?';
+        const selfRows = () => {
+          const s = rec.self;
+          if (!s || typeof s !== 'object' || typeof s.n !== 'string' || !s.n) return [];
+          return ['📍 本机 · ' + safe(s.n) + ' · ' + osEmoji(s.o) + ' ' + (typeof s.o === 'string' && s.o ? safe(s.o) : '?')];
+        };
         const peerRows = () => {
           if (!Array.isArray(rec.peers)) return [];
           const ok = rec.peers.filter(p => p && typeof p === 'object' && typeof p.n === 'string');
-          const safe = s => (typeof s === 'string' ? s : '?').replace(/[\r\n\t]/g, ' ').slice(0, 24) || '?';
           const groups = [
             {glyph: '🟢', label: '在线', has: p => p.on === true},
             {glyph: '⚪', label: '离线', has: p => p.on === false},
@@ -89,7 +97,7 @@ script-providers:
           return rows;
         };
         if (Array.isArray(rec.lines) && rec.lines.length && rec.lines.every(x => typeof x === 'string')) {
-          return $done({title: TITLE + (stale ? ' · 数据过期' : ''), content: rec.lines.concat(peerRows(), [foot]).join('\n'),
+          return $done({title: TITLE + (stale ? ' · 数据过期' : ''), content: rec.lines.concat(selfRows(), peerRows(), [foot]).join('\n'),
             icon: ICON, backgroundColor: stale ? WARN : COLOR[rec.color] || WARN});
         }
         if (typeof rec.pbstate === 'string' && rec.pbstate) {
@@ -106,7 +114,7 @@ script-providers:
         }
         return fail('记录不完整 · 等待下次采集\n' + foot);
       })();
-  reach-tailscale-status-4103167a-watch:
+  reach-tailscale-status-bb8b3d61-watch:
     payload: |
       (() => {
         // Collector for the Tailscale tiles. The tile engine on iOS 5.0.0 has no $httpAPI
@@ -453,6 +461,18 @@ script-providers:
         // with the most true bools in that range count as online, and if every peer has the same
         // count the online number is left unknown rather than guessed. The record keeps the
         // inference visible (field numbers and counts only) for real-device readback.
+        //
+        // The LOCAL node (Self) is a singular sub-message separate from the peer table out of which
+        // ipn.State parses it, so it is read here too. Its field number is found by CONTENT, never
+        // hardcoded: among singular length-delimited top-level fields other than the peer group, a
+        // peer-like one (a sub-message holding at least one DNS-name-class string AND one OS-class
+        // string) is Self. ExitNodeStatus carries neither class, so it cannot match. More than one
+        // candidate → the richest (most sub-fields wins, tie: lowest field number), since Self is a
+        // full node entry. Its name and OS go into the record for the status tile only; the
+        // diagnostic keeps the field NUMBER and never the name. A tailnet with a SINGLE peer has no
+        // repeated group to mark the peer table, so the richest singular message is read as Self
+        // (the spec's tie-break); with 0 or 1 peers the two are not separable by content, and the
+        // real tailnet here holds 14 peers, where the repeated group is unambiguous.
         const pbStatus = s => {
           const p = pbLossy(s);
           if (!p.top) return {ok: false, diag: 'unparsed · lossy ' + p.bad + ' · ' + (p.utf8 ? 'utf8' : 'latin1')};
@@ -462,15 +482,44 @@ script-providers:
             if (x.wt === 0 && x.v !== null && !(x.f in varints)) varints[x.f] = x.v;
             if (x.wt === 2) (groups[x.f] = groups[x.f] || []).push(x);
           }
-          let best = null;
+          const cand = [];
           for (const f of Object.keys(groups)) {
             const items = groups[f].map(x => ({chars: x.e - x.s, sub: p.fields(x.s, x.e)}));
             if (!items.every(it => it.sub && it.sub.length >= 3)) continue;
-            const size = items.reduce((a, it) => a + it.chars, 0);
-            if (!best || items.length > best.items.length || (items.length === best.items.length && size > best.size)) best = {f, items, size};
+            cand.push({f, items, size: items.reduce((a, it) => a + it.chars, 0)});
+          }
+          // Content classes of the strings a sub-message holds; a peer's two defining classes are a
+          // MagicDNS name (d) and an OS word (o), which the exit-node status does not carry.
+          const peerLike = it => {
+            const cls = it.sub.filter(x => x.wt === 2).map(x => strClass(p.cps.slice(x.s, x.e).join('')));
+            return cls.includes('d') && cls.includes('o');
+          };
+          const singles = cand.filter(c => c.items.length === 1 && peerLike(c.items[0]));
+          const rich = (a, b) => b.items[0].sub.length - a.items[0].sub.length ||
+            parseInt(a.f, 10) - parseInt(b.f, 10) || a.f.length - b.f.length;
+          let self = null;
+          // A repeated group is the peer table; a singular peer-like group beside it is Self. With no
+          // repeated group, two or more singular ones still leave Self as the richest (spec tie-break).
+          const repeated = cand.some(c => c.items.length > 1);
+          let selfF = (repeated ? singles.length > 0 : singles.length > 1) ? singles.slice().sort(rich)[0].f : null;
+          if (selfF !== null) {
+            const it = singles.find(c => c.f === selfF).items[0];
+            const strs = it.sub.filter(x => x.wt === 2).map(x => {
+              const s = p.cps.slice(x.s, x.e).join('');
+              return {s, c: strClass(s)};
+            });
+            const dns = strs.find(x => x.c === 'd'), os = strs.find(x => x.c === 'o');
+            const name = cleanName(dns ? dns.s.split('.')[0] : '');
+            if (name) self = {n: name, o: os ? osWord(os.s) : '?'};
+          }
+          let best = null;
+          for (const c of cand) {
+            if (c.f === selfF) continue;
+            if (!best || c.items.length > best.items.length || (c.items.length === best.items.length && c.size > best.size)) best = c;
           }
           const out = {ok: true, varints, top: p.top.length, online: null};
           if (!best) { out.diag = 'fields ' + p.top.length + ' · no peer group · lossy ' + p.bad; return out; }
+          if (self) out.self = self;
           // Per label: how many true bools each peer carries; exact fields holding other values are not bools.
           const per = {}, nonBool = new Set(), lows = {};
           best.items.forEach((it, i) => {
@@ -507,11 +556,14 @@ script-providers:
           }
           const pp = pbPeers(p, best.items, onl, exitIdx, exitField);
           out.peers = pp.peers;
-          out.struct = pp.struct;
+          // The Self reading rides in the same content-free lines: its field NUMBER only (f8 on the
+          // real schema, but never assumed), or '-' when no singular peer-like field was found.
+          const selfW = selfF === null ? '-' : 'f' + selfF;
+          out.struct = pp.struct + ' · self ' + selfW;
           out.diag = 'fields ' + p.top.length + ' · peers f' + best.f + ' x' + best.items.length +
             ' · bools ' + (labs.length ? labs.slice(0, 6).map(word).join(' ') : '-') +
             ' · online ' + (labs.length ? 'f' + labs[0] + (out.online === null ? '?' : '') : '?') +
-            ' · exit ' + (exitField === null ? '-' : 'f' + exitField) + ' · lossy ' + p.bad;
+            ' · exit ' + (exitField === null ? '-' : 'f' + exitField) + ' · self ' + selfW + ' · lossy ' + p.bad;
           return out;
         };
         // Backend-state numbering of the state varint (field 5). ipn.State would read 1 as
@@ -766,6 +818,9 @@ script-providers:
                       // display data (user consented); they live only in this record and the status
                       // tile, never in the probe output and never in the published override.
                       if (Array.isArray(ps.peers)) rec.peers = ps.peers;
+                      // The LOCAL node's display data, same rules: name + OS word only, on-device
+                      // local display (user consented), never in the probe output or the override.
+                      if (ps.self && typeof ps.self.n === 'string' && ps.self.n) rec.self = {n: ps.self.n, o: ps.self.o};
                       // Content-free field diagnostic (numbers, counts, class totals — no names) for
                       // the probe readback, so the real name/OS field can be pinned without leaking.
                       if (typeof ps.struct === 'string') rec.struct = ps.struct;

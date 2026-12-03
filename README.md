@@ -8,4 +8,6 @@ The GitHub Pages site serves stable files from `site/current/` and immutable sna
 The Stash override at `site/stash/reach-rules.stoverride` registers the current rule providers
 without adding routing rules or proxy data. Secret-free device overrides are published under
 `site/stash/` as well; their private arguments stay on the subscribing device. The Tailscale
-probe and status tiles are read-only: they query the local control API and show only state words.
+node override joins the current tailnet with interactive sign-in and no keys: peer UDP goes
+direct while control plane/DERP dial through the policy group named in its `dialer` argument.
+The Tailscale probe and status tiles are read-only: they query the local control API and show only state words.
