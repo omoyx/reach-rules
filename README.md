@@ -1,7 +1,8 @@
 # Public rule-set artifacts
 
 This repository contains only approved, public rule-set payloads and their source provenance.
-It does not contain subscriptions, proxy nodes, credentials, or the Reach source repository.
+It does not contain subscriptions, subscription proxy nodes, private endpoints, credentials,
+or the Reach source repository.
 
 The GitHub Pages site serves stable files from `site/current/` and immutable snapshots from
 `site/releases/<release-id>/`. Verify payload SHA-256 values against each snapshot's `index.json`.
@@ -13,3 +14,5 @@ direct) and needs the four-pool groups override enabled alongside it; its owned 
 send the Orca relay domains through the general proxy group. The Tailscale
 node override joins the current tailnet with interactive sign-in and no keys: peer UDP goes
 direct while control plane/DERP dial through the policy group named in its `dialer` argument.
+The home SOCKS override adds a TCP-only SOCKS5 proxy named 回家 SOCKS to the main config;
+its server address stays in the subscribing device's required `server` argument (port 1080).
