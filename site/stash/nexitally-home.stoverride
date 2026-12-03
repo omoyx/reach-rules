@@ -1,0 +1,5 @@
+name: 奶昔走回家
+desc: 门户与订阅 CDN 经回家 SOCKS 的住宅出口访问。先启用回家 SOCKS 与 Tailscale 私网覆写；本覆写放在平台分流下方，仅前插这两条规则。
+rules:
+  - DOMAIN-SUFFIX,nxonearth.com,回家 SOCKS
+  - DOMAIN-SUFFIX,kineticbloom.org,回家 SOCKS

@@ -16,3 +16,6 @@ node override joins the current tailnet with interactive sign-in and no keys: pe
 direct while control plane/DERP dial through the policy group named in its `dialer` argument.
 The home SOCKS override adds a TCP-only SOCKS5 proxy named 回家 SOCKS to the main config;
 its server address stays in the subscribing device's required `server` argument (port 1080).
+Its `dialer` argument names a main-config Tailscale proxy (default Tailscale) to reach the
+private SOCKS server explicitly. The Nexitally home override prepends rules for the public
+portal and subscription CDN domains to use that SOCKS proxy; it replaces no existing rules.

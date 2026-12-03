@@ -1,5 +1,5 @@
 name: 回家 SOCKS
-desc: 在主配置加入回家 SOCKS5 节点，供 Sub-Store 输出的 dialer-proxy 按名引用。先启用并认证 Tailscale 自动路由；地址仅填在本机参数中。仅支持 TCP。
+desc: 在主配置加入回家 SOCKS5 节点，显式经 Tailscale 拨号，供 Sub-Store 输出的 dialer-proxy 按名引用。先安装 Tailscale 覆写并认证；地址仅填在本机参数中。仅支持 TCP。
 arguments-version: 1
 arguments:
   server:
@@ -7,9 +7,15 @@ arguments:
     title: 家庭 SOCKS 的 Tailscale 地址
     description: 填家庭设备的 Tailscale 地址，仅保存在本机；端口固定 1080。先确认当前 Tailnet 能访问该服务。
     required: true
+  dialer:
+    type: input
+    title: Tailscale 拨号节点
+    description: 填主配置中的 Tailscale 节点名；默认对应 Tailscale 私网覆写。须先安装并认证该节点，勿填回家 SOCKS 自身或包含它的组。
+    default: Tailscale
 proxies:
   - name: 回家 SOCKS
     type: socks5
     server: '${args.server}'
     port: 1080
     udp: false
+    dialer-proxy: '${args.dialer}'
