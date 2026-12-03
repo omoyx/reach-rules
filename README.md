@@ -19,3 +19,7 @@ its server address stays in the subscribing device's required `server` argument 
 Its `dialer` argument names a main-config Tailscale proxy (default Tailscale) to reach the
 private SOCKS server explicitly. The Nexitally home override prepends rules for the public
 portal and subscription CDN domains to use that SOCKS proxy; it replaces no existing rules.
+The platform-routing-copy override is published from the same source as platform-routing
+on every deployment, including daily updates. Only its name becomes 平台分流副本; all other
+bytes stay identical. Its separate file URL lets a device install the copy before removing
+the original to change override order without leaving relay routing absent.
