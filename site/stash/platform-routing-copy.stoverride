@@ -157,6 +157,14 @@ rules: #!replace
 - DOMAIN-SUFFIX,storage.live.com,DIRECT
 - DOMAIN-SUFFIX,icloud-content.com,DIRECT
 - DOMAIN-SUFFIX,icloud-content.com.cn,DIRECT
+- DOMAIN-SUFFIX,iosapps.itunes.apple.com,DIRECT
+- DOMAIN-SUFFIX,apps.apple.com,DIRECT
+- DOMAIN-SUFFIX,itunes.apple.com,DIRECT
+- DOMAIN-SUFFIX,mesu.apple.com,DIRECT
+- DOMAIN-SUFFIX,mzstatic.com,DIRECT
+- DOMAIN-SUFFIX,guzzoni.apple.com,DIRECT
+- DOMAIN-SUFFIX,smoot.apple.com,DIRECT
+- DOMAIN-SUFFIX,dejavu.apple.com,DIRECT
 - RULE-SET,svc-v1-netflix,流媒体
 - RULE-SET,svc-v1-youtube,流媒体
 - RULE-SET,svc-v1-spotify,流媒体
