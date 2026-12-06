@@ -1,12 +1,12 @@
 name: Tailscale 私网
-desc: 仅自动接入当前 Tailnet；启用后在 Stash 中认证。peer UDP 走本机直连，控制面/DERP 经参数指定的上游组（默认「jms」）。需 macOS/iOS 5.1+。
+desc: 仅自动接入当前 Tailnet；启用后在 Stash 中认证。peer UDP 走本机直连，控制面/DERP 经参数指定的上游组（默认「oracle」）。需 macOS/iOS 5.1+。
 arguments-version: 1
 arguments:
   dialer:
     type: input
     title: 拨号上游策略组
-    description: 控制面/DERP 经此组拨号；填你配置里能到控制面的策略组名，默认「jms」（需启用 Reach 平台分流/四池分组）。勿填 DIRECT。
-    default: jms
+    description: 控制面/DERP 经此组拨号；填你配置里能到控制面的策略组名，默认「oracle」（主人自有 always-free VPS，两端到控制面实测通；需启用 Reach 平台分流/四池分组）。勿填 DIRECT。
+    default: oracle
 proxies:
   - name: Tailscale
     type: tailscale
