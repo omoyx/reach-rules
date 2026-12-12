@@ -127,6 +127,11 @@ rule-providers:
     behavior: classical
     format: yaml
     interval: 86400
+  svc-v1-telegram:
+    url: https://omoyx.github.io/reach-rules/releases/20261122T171254784929Z-bcd76f029df1/rules/telegram.yaml
+    behavior: classical
+    format: yaml
+    interval: 86400
 rules: #!replace
 # 自维护：个人直连例外（优先于下方社区规则）
 - DOMAIN-SUFFIX,f3322.net,DIRECT
@@ -142,6 +147,8 @@ rules: #!replace
 - IP-CIDR6,::1/128,DIRECT,no-resolve
 - IP-CIDR6,fc00::/7,DIRECT,no-resolve
 - IP-CIDR6,fe80::/10,DIRECT,no-resolve
+# 自维护：精确域名分流（优先于社区分类）
+- DOMAIN,coee.ccwu.cc,AI
 # 社区规则及服务分流
 - RULE-SET,svc-v1-ai-category,AI
 - DOMAIN-SUFFIX,1drv.com,DIRECT
@@ -168,9 +175,24 @@ rules: #!replace
 - RULE-SET,svc-v1-netflix,流媒体
 - RULE-SET,svc-v1-youtube,流媒体
 - RULE-SET,svc-v1-spotify,流媒体
+- IP-CIDR,91.108.56.0/22,社交媒体,no-resolve
+- IP-CIDR,91.108.4.0/22,社交媒体,no-resolve
+- IP-CIDR,91.108.8.0/22,社交媒体,no-resolve
+- IP-CIDR,91.108.16.0/22,社交媒体,no-resolve
+- IP-CIDR,91.108.12.0/22,社交媒体,no-resolve
+- IP-CIDR,149.154.160.0/20,社交媒体,no-resolve
+- IP-CIDR,91.105.192.0/23,社交媒体,no-resolve
+- IP-CIDR,91.108.20.0/22,社交媒体,no-resolve
+- IP-CIDR,185.76.151.0/24,社交媒体,no-resolve
+- IP-CIDR6,2001:b28:f23d::/48,社交媒体,no-resolve
+- IP-CIDR6,2001:b28:f23f::/48,社交媒体,no-resolve
+- IP-CIDR6,2001:67c:4e8::/48,社交媒体,no-resolve
+- IP-CIDR6,2001:b28:f23c::/48,社交媒体,no-resolve
+- IP-CIDR6,2a0a:f280::/32,社交媒体,no-resolve
 - RULE-SET,svc-v1-twitter,社交媒体
 - RULE-SET,svc-v1-reddit,社交媒体
 - RULE-SET,svc-v1-threads,社交媒体
+- RULE-SET,svc-v1-telegram,社交媒体
 # 自维护：代理例外（优先于兜底集合）
 - DOMAIN-SUFFIX,onorca.dev,通用代理
 - DOMAIN-SUFFIX,relay.orca.dev,通用代理
