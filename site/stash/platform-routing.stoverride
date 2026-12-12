@@ -533,6 +533,7 @@ rules: #!replace
 # 自维护：精确域名分流（优先于社区分类）
 - DOMAIN,coee.ccwu.cc,AI · 智能
 - DOMAIN,directapi.coee.ccwu.cc,AI · 智能
+- DOMAIN,api.coee.ccwu.cc,AI · 智能
 # 社区规则及服务分流
 - RULE-SET,svc-v1-ai-category,AI · 智能
 - DOMAIN-SUFFIX,1drv.com,DIRECT
