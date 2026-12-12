@@ -86,6 +86,21 @@ proxy-groups:
   - oracle
   - 大流量下载
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+- name: 普通代理
+  type: select
+  proxies:
+  - 普通代理 Smart
+  - 通用代理
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+- name: 普通代理 Smart
+  type: smart
+  use:
+  - jms
+  filter: (?i)(^|[^a-z0-9])(c[0-9]+)?s[1-5]([^a-z0-9]|$)
+  exclude-filter: (?i)(traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|官网|官網|官方|到期|余额|餘額|公告|[0-9.]\s*[KMGT]B?\s*[|/]|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home|s801|x[2-9]|[2-9]x)([^a-z0-9]|$)|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|下载|下載|[2-9]倍)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
 rule-providers:
   svc-v1-ai-category:
     url: https://omoyx.github.io/reach-rules/releases/20261124T201712398696Z-5d603be8d861/rules/ai-category.yaml
@@ -196,5 +211,5 @@ rules: #!replace
 # 自维护：代理例外（优先于兜底集合）
 - DOMAIN-SUFFIX,onorca.dev,通用代理
 - DOMAIN-SUFFIX,relay.orca.dev,通用代理
-- RULE-SET,svc-v1-proxy,通用代理
+- RULE-SET,svc-v1-proxy,普通代理
 - MATCH,DIRECT
