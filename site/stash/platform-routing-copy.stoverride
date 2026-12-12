@@ -22,6 +22,350 @@
 name: 平台分流副本
 desc: 需同时启用 四池分组；替换基础配置规则，最终直连。
 proxy-groups:
+- name: AI · 智能
+  type: select
+  proxies:
+  - 美国 · 智能
+  - 香港 · 智能
+  - 台湾 · 智能
+  - 日本 · 智能
+  - 新加坡 · 智能
+  - 韩国 · 智能
+  - 欧洲 · 智能
+  - jms · 智能
+  - fastnode · 智能
+  - 大流量下载 · 智能
+  - AI · 手动回退
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/AI.png
+  interval: -1
+- name: 流媒体 · 智能
+  type: select
+  proxies:
+  - 香港 · 智能
+  - 台湾 · 智能
+  - 日本 · 智能
+  - 新加坡 · 智能
+  - 韩国 · 智能
+  - 美国 · 智能
+  - 欧洲 · 智能
+  - jms · 智能
+  - fastnode · 智能
+  - 大流量下载 · 智能
+  - 流媒体 · 手动回退
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Streaming.png
+  interval: -1
+- name: 社交媒体 · 智能
+  type: select
+  proxies:
+  - 美国 · 智能
+  - 香港 · 智能
+  - 台湾 · 智能
+  - 日本 · 智能
+  - 新加坡 · 智能
+  - 韩国 · 智能
+  - 欧洲 · 智能
+  - jms · 智能
+  - fastnode · 智能
+  - 大流量下载 · 智能
+  - 社交媒体 · 手动回退
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/X.png
+  interval: -1
+- name: 通用代理 · 智能
+  type: select
+  proxies:
+  - 香港 · 智能
+  - 台湾 · 智能
+  - 日本 · 智能
+  - 新加坡 · 智能
+  - 韩国 · 智能
+  - 美国 · 智能
+  - 欧洲 · 智能
+  - jms · 智能
+  - fastnode · 智能
+  - 大流量下载 · 智能
+  - 通用代理 · 手动回退
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  interval: -1
+- name: 普通代理 · 智能
+  type: select
+  proxies:
+  - 香港 · 智能
+  - 台湾 · 智能
+  - 日本 · 智能
+  - 新加坡 · 智能
+  - 韩国 · 智能
+  - 美国 · 智能
+  - 欧洲 · 智能
+  - jms · 智能
+  - fastnode · 智能
+  - 大流量下载 · 智能
+  - 通用代理 · 手动回退
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  interval: -1
+- name: 香港 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(香港|hong[ _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$))
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 香港 · 手动回退
+  type: select
+  proxies:
+  - 香港
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 香港 · 智能
+  type: select
+  proxies:
+  - 香港 Smart
+  - 香港 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Hong_Kong.png
+- name: 台湾 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$))
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
+    _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 台湾 · 手动回退
+  type: select
+  proxies:
+  - 台湾
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 台湾 · 智能
+  type: select
+  proxies:
+  - 台湾 Smart
+  - 台湾 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Taiwan.png
+- name: 日本 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s4\.[a-z0-9-]+\.)
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
+    _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 日本 · 手动回退
+  type: select
+  proxies:
+  - 日本
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 日本 · 智能
+  type: select
+  proxies:
+  - 日本 Smart
+  - 日本 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Japan.png
+- name: 新加坡 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$))
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
+    _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 新加坡 · 手动回退
+  type: select
+  proxies:
+  - 新加坡
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 新加坡 · 智能
+  type: select
+  proxies:
+  - 新加坡 Smart
+  - 新加坡 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Singapore.png
+- name: 韩国 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$))
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
+    _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 韩国 · 手动回退
+  type: select
+  proxies:
+  - 韩国
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 韩国 · 智能
+  type: select
+  proxies:
+  - 韩国 Smart
+  - 韩国 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Korea.png
+- name: 美国 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s[123]\.[a-z0-9-]+\.)
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
+    _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 美国 · 手动回退
+  type: select
+  proxies:
+  - 美国
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 美国 · 智能
+  type: select
+  proxies:
+  - 美国 Smart
+  - 美国 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/United_States.png
+- name: 欧洲 Smart
+  type: smart
+  use:
+  - jms
+  - fastnode
+  filter: (?i)(瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s5\.[a-z0-9-]+\.)
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
+    _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|美国|美國|united[
+    _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 欧洲 · 手动回退
+  type: select
+  proxies:
+  - 欧洲
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 欧洲 · 智能
+  type: select
+  proxies:
+  - 欧洲 Smart
+  - 欧洲 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Europe_Map.png
+- name: jms Smart
+  type: smart
+  use:
+  - jms
+  filter: (?i)(香港|hong[ _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s[123]\.[a-z0-9-]+\.|(?:^|[^a-z0-9.-])c[0-9]+s4\.[a-z0-9-]+\.|(?:^|[^a-z0-9.-])c[0-9]+s5\.[a-z0-9-]+\.)
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: jms · 手动回退
+  type: select
+  proxies:
+  - jms
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: jms · 智能
+  type: select
+  proxies:
+  - jms Smart
+  - jms · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Server.png
+- name: fastnode Smart
+  type: smart
+  use:
+  - fastnode
+  filter: (?i)(香港|hong[ _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
+    _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s[123]\.[a-z0-9-]+\.|(?:^|[^a-z0-9.-])c[0-9]+s4\.[a-z0-9-]+\.|(?:^|[^a-z0-9.-])c[0-9]+s5\.[a-z0-9-]+\.)
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: fastnode · 手动回退
+  type: select
+  proxies:
+  - fastnode
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: fastnode · 智能
+  type: select
+  proxies:
+  - fastnode Smart
+  - fastnode · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Server.png
+- name: JMS 下载 Smart
+  type: smart
+  use:
+  - jms
+  filter: (?i)((^|[^a-z0-9])(c[0-9]+)?s801([^a-z0-9]|$))
+  exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍)
+  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 大流量下载 · 手动回退
+  type: select
+  proxies:
+  - 大流量下载
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
+- name: 大流量下载 · 智能
+  type: select
+  proxies:
+  - JMS 下载 Smart
+  - 大流量下载 · 手动回退
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Download.png
+- name: 地区 · 智能
+  type: select
+  proxies:
+  - 香港 · 智能
+  - 台湾 · 智能
+  - 日本 · 智能
+  - 新加坡 · 智能
+  - 韩国 · 智能
+  - 美国 · 智能
+  - 欧洲 · 智能
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Global.png
+  hidden: true
+- name: 按服务商 · 智能
+  type: select
+  proxies:
+  - jms · 智能
+  - fastnode · 智能
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Global.png
+  hidden: true
 - name: AI
   type: select
   proxies:
@@ -38,6 +382,14 @@ proxy-groups:
   - oracle
   - 大流量下载
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/AI.png
+  hidden: true
+- name: AI · 手动回退
+  type: select
+  proxies:
+  - AI
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
 - name: 流媒体
   type: select
   proxies:
@@ -54,6 +406,14 @@ proxy-groups:
   - oracle
   - 大流量下载
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Streaming.png
+  hidden: true
+- name: 流媒体 · 手动回退
+  type: select
+  proxies:
+  - 流媒体
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
 - name: 社交媒体
   type: select
   proxies:
@@ -70,6 +430,14 @@ proxy-groups:
   - oracle
   - 大流量下载
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/X.png
+  hidden: true
+- name: 社交媒体 · 手动回退
+  type: select
+  proxies:
+  - 社交媒体
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
+  hidden: true
 - name: 通用代理
   type: select
   proxies:
@@ -86,20 +454,20 @@ proxy-groups:
   - oracle
   - 大流量下载
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
-- name: 普通代理
+  hidden: true
+- name: 通用代理 · 手动回退
   type: select
   proxies:
-  - 普通代理 Smart
   - 通用代理
   interval: -1
   icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
-- name: 普通代理 Smart
-  type: smart
-  use:
-  - jms
-  filter: (?i)(^|[^a-z0-9])(c[0-9]+)?s[1-5]([^a-z0-9]|$)
-  exclude-filter: (?i)(traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|官网|官網|官方|到期|余额|餘額|公告|[0-9.]\s*[KMGT]B?\s*[|/]|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home|s801|x[2-9]|[2-9]x)([^a-z0-9]|$)|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|下载|下載|[2-9]倍)
-  exclude-type: Direct|Reject|Tailscale|WireGuard|SSH|SOCKS5|HTTP
+  hidden: true
+- name: 普通代理
+  type: select
+  proxies:
+  - 通用代理
+  interval: -1
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@b16b260625f873266f6a6a9b88710132774997b8/IconSet/Color/Proxy.png
   hidden: true
 rule-providers:
   svc-v1-ai-category:
@@ -163,9 +531,9 @@ rules: #!replace
 - IP-CIDR6,fc00::/7,DIRECT,no-resolve
 - IP-CIDR6,fe80::/10,DIRECT,no-resolve
 # 自维护：精确域名分流（优先于社区分类）
-- DOMAIN,coee.ccwu.cc,AI
+- DOMAIN,coee.ccwu.cc,AI · 智能
 # 社区规则及服务分流
-- RULE-SET,svc-v1-ai-category,AI
+- RULE-SET,svc-v1-ai-category,AI · 智能
 - DOMAIN-SUFFIX,1drv.com,DIRECT
 - DOMAIN-SUFFIX,1drv.ms,DIRECT
 - DOMAIN-SUFFIX,livefilestore.com,DIRECT
@@ -187,29 +555,29 @@ rules: #!replace
 - DOMAIN-SUFFIX,guzzoni.apple.com,DIRECT
 - DOMAIN-SUFFIX,smoot.apple.com,DIRECT
 - DOMAIN-SUFFIX,dejavu.apple.com,DIRECT
-- RULE-SET,svc-v1-netflix,流媒体
-- RULE-SET,svc-v1-youtube,流媒体
-- RULE-SET,svc-v1-spotify,流媒体
-- IP-CIDR,91.108.56.0/22,社交媒体,no-resolve
-- IP-CIDR,91.108.4.0/22,社交媒体,no-resolve
-- IP-CIDR,91.108.8.0/22,社交媒体,no-resolve
-- IP-CIDR,91.108.16.0/22,社交媒体,no-resolve
-- IP-CIDR,91.108.12.0/22,社交媒体,no-resolve
-- IP-CIDR,149.154.160.0/20,社交媒体,no-resolve
-- IP-CIDR,91.105.192.0/23,社交媒体,no-resolve
-- IP-CIDR,91.108.20.0/22,社交媒体,no-resolve
-- IP-CIDR,185.76.151.0/24,社交媒体,no-resolve
-- IP-CIDR6,2001:b28:f23d::/48,社交媒体,no-resolve
-- IP-CIDR6,2001:b28:f23f::/48,社交媒体,no-resolve
-- IP-CIDR6,2001:67c:4e8::/48,社交媒体,no-resolve
-- IP-CIDR6,2001:b28:f23c::/48,社交媒体,no-resolve
-- IP-CIDR6,2a0a:f280::/32,社交媒体,no-resolve
-- RULE-SET,svc-v1-twitter,社交媒体
-- RULE-SET,svc-v1-reddit,社交媒体
-- RULE-SET,svc-v1-threads,社交媒体
-- RULE-SET,svc-v1-telegram,社交媒体
+- RULE-SET,svc-v1-netflix,流媒体 · 智能
+- RULE-SET,svc-v1-youtube,流媒体 · 智能
+- RULE-SET,svc-v1-spotify,流媒体 · 智能
+- IP-CIDR,91.108.56.0/22,社交媒体 · 智能,no-resolve
+- IP-CIDR,91.108.4.0/22,社交媒体 · 智能,no-resolve
+- IP-CIDR,91.108.8.0/22,社交媒体 · 智能,no-resolve
+- IP-CIDR,91.108.16.0/22,社交媒体 · 智能,no-resolve
+- IP-CIDR,91.108.12.0/22,社交媒体 · 智能,no-resolve
+- IP-CIDR,149.154.160.0/20,社交媒体 · 智能,no-resolve
+- IP-CIDR,91.105.192.0/23,社交媒体 · 智能,no-resolve
+- IP-CIDR,91.108.20.0/22,社交媒体 · 智能,no-resolve
+- IP-CIDR,185.76.151.0/24,社交媒体 · 智能,no-resolve
+- IP-CIDR6,2001:b28:f23d::/48,社交媒体 · 智能,no-resolve
+- IP-CIDR6,2001:b28:f23f::/48,社交媒体 · 智能,no-resolve
+- IP-CIDR6,2001:67c:4e8::/48,社交媒体 · 智能,no-resolve
+- IP-CIDR6,2001:b28:f23c::/48,社交媒体 · 智能,no-resolve
+- IP-CIDR6,2a0a:f280::/32,社交媒体 · 智能,no-resolve
+- RULE-SET,svc-v1-twitter,社交媒体 · 智能
+- RULE-SET,svc-v1-reddit,社交媒体 · 智能
+- RULE-SET,svc-v1-threads,社交媒体 · 智能
+- RULE-SET,svc-v1-telegram,社交媒体 · 智能
 # 自维护：代理例外（优先于兜底集合）
-- DOMAIN-SUFFIX,onorca.dev,通用代理
-- DOMAIN-SUFFIX,relay.orca.dev,通用代理
-- RULE-SET,svc-v1-proxy,普通代理
+- DOMAIN-SUFFIX,onorca.dev,通用代理 · 智能
+- DOMAIN-SUFFIX,relay.orca.dev,通用代理 · 智能
+- RULE-SET,svc-v1-proxy,普通代理 · 智能
 - MATCH,DIRECT
