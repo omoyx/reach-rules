@@ -1,0 +1,24 @@
+name: 回家出口候选
+desc: 本地灰度候选；保留回家 SOCKS 接线与奶昔两条前插规则，须位于平台上方。仅支持 TCP。
+arguments-version: 1
+arguments:
+  server:
+    type: input
+    title: 家庭 SOCKS 的 Tailscale 地址
+    description: 填家庭设备的 Tailscale 地址，仅保存在本机；端口固定 1080。先确认当前 Tailnet 能访问该服务。
+    required: true
+  dialer:
+    type: input
+    title: Tailscale 拨号节点
+    description: 填主配置中的 Tailscale 节点名；默认对应 Tailscale 私网覆写。须先安装并认证该节点，勿填回家 SOCKS 自身或包含它的组。
+    default: Tailscale
+proxies:
+- name: 回家 SOCKS
+  type: socks5
+  server: ${args.server}
+  port: 1080
+  udp: false
+  dialer-proxy: ${args.dialer}
+rules:
+- DOMAIN-SUFFIX,nxonearth.com,回家 SOCKS
+- DOMAIN-SUFFIX,kineticbloom.org,回家 SOCKS
