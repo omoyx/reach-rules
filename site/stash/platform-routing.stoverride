@@ -105,8 +105,10 @@ proxy-groups:
 - name: 香港 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(香港|hong[ _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$))
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
     _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s[123]([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s4([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s5([^a-z0-9]|$)|(^|[^a-z0-9])(c[0-9]+)?s([6-9][0-9]*|[1-5][0-9]+|0[0-9]*)([^a-z0-9]|$)|下载|下載)
@@ -129,8 +131,10 @@ proxy-groups:
 - name: 台湾 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$))
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
     _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
@@ -154,8 +158,10 @@ proxy-groups:
 - name: 日本 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s4\.[a-z0-9-]+\.)
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
     _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
@@ -179,8 +185,10 @@ proxy-groups:
 - name: 新加坡 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$))
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
     _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
@@ -204,8 +212,10 @@ proxy-groups:
 - name: 韩国 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$))
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
     _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
@@ -229,8 +239,10 @@ proxy-groups:
 - name: 美国 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(美国|美國|united[ _-]?states|(^|[^a-z0-9])(us|usa)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s[123]\.[a-z0-9-]+\.)
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
     _-]?kong|(^|[^a-z0-9])(hk|hkg)([^a-z0-9]|$)|台湾|臺灣|taiwan|(^|[^a-z0-9])(tw|twn)([^a-z0-9]|$)|日本|japan|(^|[^a-z0-9])(jp|jpn)([^a-z0-9]|$)|新加坡|singapore|(^|[^a-z0-9])(sg|sgp)([^a-z0-9]|$)|韩国|韓國|korea|(^|[^a-z0-9])(kr|kor)([^a-z0-9]|$)|瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
@@ -254,8 +266,10 @@ proxy-groups:
 - name: 欧洲 Smart
   type: smart
   use:
+  - nexitally
   - jms
   - fastnode
+  - oracle
   filter: (?i)(瑞士|爱尔兰|愛爾蘭|瑞典|保加利亚|保加利亞|奥地利|奧地利|匈牙利|莫斯科|圣彼得堡|聖彼得堡|🇨🇭|🇮🇪|🇸🇪|🇧🇬|🇦🇹|🇭🇺|switzerland|ireland|sweden|bulgaria|austria|hungary|moscow|petersburg|欧洲|歐洲|荷兰|荷蘭|德国|德國|英国|英國|法国|法國|阿姆斯特丹|🇪🇺|🇳🇱|🇩🇪|🇬🇧|🇫🇷|europe|netherlands|amsterdam|germany|france|united[
     _-]?kingdom|(^|[^a-z0-9])(eu|nl|de|fr|uk|gb)([^a-z0-9]|$)|(?:^|[^a-z0-9.-])c[0-9]+s5\.[a-z0-9-]+\.)
   exclude-filter: (?i)((traffic reset|expire date|剩余流量|剩餘流量|套餐到期|流量重置|重置.*剩余|剩余.*重置|[0-9.]\s*[KMGT]B?\s*[|/])|官网|官網|官方|到期|余额|餘額|公告|回家|尾网|尾網|内网|內網|内部|內部|固定|专用|專用|控制|(^|[^a-z0-9])(direct|reject|relay|tailscale|derp|control|home)([^a-z0-9]|$)|(^|[^a-z0-9])(x[2-9]|[2-9]x)([^a-z0-9]|$)|[2-9]倍|香港|hong[
