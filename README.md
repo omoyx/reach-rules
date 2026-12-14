@@ -24,5 +24,5 @@ The Nexitally home override prepends rules for the public
 portal and subscription CDN domains to use that SOCKS proxy; it replaces no existing rules.
 The platform-routing-copy override is published from the same source as platform-routing
 on every deployment, including daily updates. Only its name becomes 平台分流副本; all other
-bytes stay identical. Its separate file URL lets a device install the copy before removing
-the original to change override order without leaving relay routing absent.
+bytes stay identical. Its stable file URL remains available for existing subscribers;
+the homepage recommends only the canonical platform routing override for new installs.
