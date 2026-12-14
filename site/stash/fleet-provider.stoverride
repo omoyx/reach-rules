@@ -1,0 +1,15 @@
+name: 统一订阅源
+desc: 形态 B 统一订阅源：单一 Oracle 集合代理集 fleet（四家来源已打标）。凭证只填本机覆写参数，不随配置同步或分享；启用前 Oracle fleet 统一集合已建好。本覆写替代设备侧四家 provider 定义，旧定义退役后勿再引用。
+arguments-version: 1
+arguments:
+  authorization:
+    type: input
+    title: Oracle 集合下载凭证（Authorization 头完整值）
+    description: 填本设备凭证对应的完整 Authorization 头值（含方案前缀，如 Basic …）。仅存本机，不随覆写同步或分享；每台设备手填一次。凭证不进 URL、不进 Git。
+    required: true
+proxy-providers:
+  fleet:
+    url: https://qx.azf.app:9443/download/collection/fleet?target=Stash
+    interval: 86400
+    headers:
+      Authorization: ${args.authorization}
