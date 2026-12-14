@@ -19,8 +19,8 @@
 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
-name: 平台分流合并候选
-desc: 本地灰度候选；内含四池分组与回家出口两条规则，替换基础配置规则，最终直连。需启用回家 SOCKS；勿与旧平台、四池或奶昔走回家同时启用。
+name: 平台分流
+desc: 内含四池分组与回家出口两条规则，替换基础配置规则，最终直连。需启用回家 SOCKS；勿与旧平台、四池或奶昔走回家同时启用。
 proxy-groups:
 - name: 香港
   type: url-test
