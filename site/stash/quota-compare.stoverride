@@ -1,137 +1,97 @@
 name: Reach 订阅额度对比
-desc: 独立首页额度面板；默认演示数据，不联网，不改路由。
+desc: Oracle 直供额度，零手填；凭证由管家本地预填，单请求读聚合读数，只显剩余额度，不改路由。
 arguments-version: 1
 arguments:
-  sources:
+  authorization:
     type: input
-    title: 本机订阅额度来源 JSON
-    description: 私密配置仅留在本机；结构见 Reach policy README。填 DEMO 可恢复演示模式。
-    default: DEMO
-  Nexitally:
-    type: input
-    title: Nexitally · HTTPS 节点订阅
-    description: 可选。在地址后加空格和下次重置日期 YYYY-MM-DD（设备时区），才能计算日建议。
+    title: Oracle 额度读取凭证（Authorization 头完整值）
+    description: 由真机管家本地预填 fleet 同值，主人无需手填。仅存本机，不随覆写同步或分享；凭证不进 URL、不进 Git。留空时面板只提示、不联网。
+    required: false
     default: ""
-  Fastnode:
+  title:
     type: input
-    title: Fastnode · HTTPS 节点订阅
-    description: 可选。在地址后加空格和下次重置日期 YYYY-MM-DD（设备时区），才能计算日建议。
+    title: 面板标题（可选）
+    description: 留空用默认「订阅额度对比」。
+    required: false
     default: ""
-  JMS:
+  timezone:
     type: input
-    title: JMS · 官网 Bandwidth Counter HTTPS 地址
-    description: 可选。在地址后加空格和下次重置日期 YYYY-MM-DD（设备时区），才能计算日建议。
-    default: ""
-  Oracle:
-    type: input
-    title: Oracle · 带额度头的 HTTPS 订阅（自建无额度可留空）
-    description: 可选。在地址后加空格和下次重置日期 YYYY-MM-DD（设备时区），才能计算日建议。
+    title: 更新时间时区（可选，IANA 名）
+    description: 如 Asia/Shanghai；留空按设备本地时区显示更新时间。
+    required: false
     default: ""
 tiles:
   - name: reach-quota-compare
     title: 订阅额度对比
     interval: 3600
-    argument: '{"sources":${args.sources|json},"Nexitally":${args.Nexitally|json},"Fastnode":${args.Fastnode|json},"JMS":${args.JMS|json},"Oracle":${args.Oracle|json}}'
+    argument: '{"authorization":${args.authorization|json},"title":${args.title|json},"timezone":${args.timezone|json}}'
 script-providers:
   reach-quota-compare:
     payload: |
       (() => {
-        const title = '订阅额度对比';
         const hour = 3600000, day = 24*hour, now = Date.now();
         const gb = bytes => (bytes/1e9).toFixed(2);
-        let sources, demo;
-        try {
-          const cfg = JSON.parse($argument), input = cfg.sources || 'DEMO';
-          sources = input === 'DEMO' ? [] : JSON.parse(input);
-          for (const [id,mode] of [['Nexitally','header'],['Fastnode','header'],['JMS','jms'],['Oracle','header']]) {
-            const entry = (cfg[id] || '').trim();
-            if (entry) {
-              const [url,date,...extra] = entry.split(/\s+/);
-              sources.push({id,url,mode,date:extra.length ? 'invalid' : date});
-            }
-          }
-          demo = input === 'DEMO' && !sources.length;
-          if (demo) sources = [{id:'示例 A'}, {id:'示例 B'}];
-          if (!Array.isArray(sources) || !sources.length || sources.length > 12 ||
-              !sources.every(s => s && /^[\w\u3400-\u9fff -]{1,32}$/u.test(s.id) && typeof s.id === 'string') ||
-              new Set(sources.map(s => s.id)).size !== sources.length) throw Error();
-        } catch (_) { return $done({title, content:'配置无效 · 检查来源列表及唯一订阅名'}); }
-
-        function field(obj, path) {
-          return path.split('.').reduce((v,k) => v && Object.prototype.hasOwnProperty.call(v,k) ? v[k] : undefined,obj);
-        }
+        let cfg;
+        try { cfg = JSON.parse($argument) || {}; } catch (_) { cfg = {}; }
+        const title = typeof cfg.title === 'string' && cfg.title.trim() ? cfg.title.trim().slice(0,32) : '订阅额度对比';
+        const auth = typeof cfg.authorization === 'string' ? cfg.authorization.trim() : '';
+        if (!auth) return $done({title, content:'凭证未填（由管家预填）'});
+        const tz = typeof cfg.timezone === 'string' ? cfg.timezone.trim() : '';
+        const fmt = ms => {
+          const d = new Date(ms), pad = n => String(n).padStart(2,'0');
+          const opt = {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false};
+          try { return new Intl.DateTimeFormat('zh-CN', tz ? Object.assign({timeZone:tz},opt) : opt).format(d); }
+          catch (_) { return `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+        };
         function bytes(value) {
           if (!/^\d+$/.test(String(value)) || !['string','number'].includes(typeof value) || !Number.isSafeInteger(+value)) throw Error();
           return +value;
         }
-        function read(src) {
-          return new Promise((resolve,reject) => {
-            if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?\/[^\s\\#]*$/i.test(src.url)) return reject();
-            const method = src.mode === 'header' ? 'head' : 'get';
-            if (src.mode === 'jms' && !/^https:\/\/(?:[a-z0-9-]+\.)*(?:justmysocks\.(?:net|com)|justmysocks[56]\.net)(?::443)?\//i.test(src.url)) return reject();
-            $httpClient[method]({url:src.url, headers:{'User-Agent':'Stash'}, timeout:6, insecure:false, 'auto-cookie':false, 'auto-redirect':false}, (err,res,body) => {
-              try {
-                if (err || !res || res.status !== 200) throw Error();
-                if (src.mode === 'header' || src.mode === 'jms') {
-                  let used,total;
-                  if (src.mode === 'header') {
-                    const h = Object.entries(res.headers || {}).find(([k])=>k.toLowerCase()==='subscription-userinfo');
-                    const fields = Object.create(null);
-                    for (const part of String(h ? h[1] : '').split(';')) {
-                      const m = /^\s*(upload|download|total)\s*=\s*(\d+)\s*$/.exec(part);
-                      if (m) { if (m[1] in fields) throw Error(); fields[m[1]]=bytes(m[2]); }
-                    }
-                    used=bytes(fields.upload+fields.download); total=bytes(fields.total);
-                  } else {
-                    const j=JSON.parse(body); used=bytes(j.bw_counter_b); total=bytes(j.monthly_bw_limit_b);
-                  }
-                  if (!total) throw Error();
-                  let reset=null;
-                  if (src.date && /^\d{4}-\d{2}-\d{2}$/.test(src.date)) {
-                    const d=new Date(src.date+'T00:00:00');
-                    if (d.getTime()>now && d.getDate()===+src.date.slice(-2)) reset=d.getTime();
-                  }
-                  return resolve({used,total,reset});
-                }
-                if (typeof body !== 'string' || body.length > 262144) throw Error();
-                const data = JSON.parse(body), value = key => field(data,src[key+'Path'] || key);
-                const used = bytes(value('used')), total = bytes(value('total')), raw = value('reset');
-                const numeric = /^\d+$/.test(String(raw)) ? bytes(raw) : NaN;
-                const reset = Number.isFinite(numeric) ? numeric*(numeric < 1e12 ? 1000 : 1) :
-                  (typeof raw === 'string' && /T.*(?:Z|[+-]\d\d:\d\d)$/i.test(raw) ? Date.parse(raw) : NaN);
-                if (!total || !Number.isSafeInteger(reset) || reset <= now) throw Error();
-                resolve({used,total,reset});
-              } catch (_) { reject(); }
-            });
-          });
+        function epoch(raw) {
+          const n = bytes(raw);
+          return n < 1e12 ? n*1000 : n;
         }
-        async function row(src,i) {
-          const {used,total,reset} = demo ? {used:100e9,total:200e9,reset:now+10*day} : await read(src);
-          const key = 'reach.daily.v1.'+src.id;
-          let points = [];
-          if (demo) points = [[now-day,used-(i ? 14 : 7)*1e9]];
-          else try {
-            const saved = JSON.parse($persistentStore.read(key) || 'null');
-            if (saved && saved.reset === reset && saved.total === total && Array.isArray(saved.points) && saved.points.length &&
-                saved.points.every(([t,u],j,a) => Number.isSafeInteger(t) && t<=now && Number.isSafeInteger(u) && u>=0 && u<=used && (!j || (a[j-1][0]<t && a[j-1][1]<=u))))
-              points = saved.points.filter(([t]) => now-t<=26*hour);
-          } catch (_) {} // Missing or invalid local history starts a new series.
-          const age = p => now-p[0];
-          const base = points.filter(p => age(p)>=22*hour).sort((a,b) => Math.abs(age(a)-day)-Math.abs(age(b)-day))[0];
-          const remaining = Math.max(0,total-used), days = Math.ceil((reset-now)/day), budget = remaining/days;
-          let actual = '实际：等待约 24 小时的两次读数';
-          if (base) {
-            const delta = used-base[1], diff = delta*day/age(base)-budget;
-            actual = `近 ${(age(base)/hour).toFixed(1)}h 实用 ${gb(delta)} GB` + (!reset ? '' : ' · ' + (gb(Math.abs(diff))==='0.00' ? '与建议持平' : `折日${diff>0?'多':'少'} ${gb(Math.abs(diff))} GB`));
-          }
-          if (!demo) {
+        const names = {nexitally:'Nexitally', fastnode:'Fastnode', jms:'JMS', oracle:'Oracle'};
+        // Single read of the Oracle-side aggregate; subscription URLs never reach the device.
+        $httpClient.get({url:'https://qx.azf.app:9443/download/quota', headers:{Authorization:auth,'User-Agent':'Stash'}, timeout:6, insecure:false, 'auto-cookie':false, 'auto-redirect':false}, (err,res,body) => {
+          let sources;
+          try {
+            if (err || !res) throw Error();
+            if (res.status === 401 || res.status === 403) return $done({title, content:'凭证被拒 · 请管家核对预填值'});
+            if (res.status !== 200 || typeof body !== 'string' || body.length > 262144) throw Error();
+            sources = JSON.parse(body).sources;
+            if (!Array.isArray(sources) || !sources.length || sources.length > 12 ||
+                !sources.every(s => s && typeof s.id === 'string' && /^[\w㐀-鿿 -]{1,32}$/u.test(s.id)) ||
+                new Set(sources.map(s => s.id)).size !== sources.length) throw Error();
+          } catch (_) { return $done({title, content:'额度服务暂不可达或读数无效'}); }
+          if (!sources.some(s => s.id === 'oracle')) sources = sources.concat([{id:'oracle'}]);
+          function row(src) {
+            const name = names[src.id] || src.id;
+            if (src.id === 'oracle') return `${name} · 无额度（自建无配额）`;
+            let used,total,asof;
+            try { used=bytes(src.used); total=bytes(src.total); asof=epoch(src.asof); if (!total) throw Error(); }
+            catch (_) { return `${name} · 暂无读数`; }
+            if (src.stale === true || now-asof > 2*hour) return `${name} · 暂无读数\n更新 ${fmt(asof)} · 超过 2 小时未刷新`;
+            const key = 'reach.daily.v1.'+src.id;
+            let reset = null;
+            if (src.reset != null) { try { reset = epoch(src.reset); } catch (_) {} }
+            let points = [];
+            try {
+              const saved = JSON.parse($persistentStore.read(key) || 'null');
+              if (saved && saved.reset === reset && saved.total === total && Array.isArray(saved.points) && saved.points.length &&
+                  saved.points.every(([t,u],j,a) => Number.isSafeInteger(t) && t<=now && Number.isSafeInteger(u) && u>=0 && u<=used && (!j || (a[j-1][0]<t && a[j-1][1]<=u))))
+                points = saved.points.filter(([t]) => now-t<=26*hour);
+            } catch (_) {} // Missing or invalid local history starts a new series.
+            const age = p => now-p[0];
+            const base = points.filter(p => age(p)>=22*hour).sort((a,b) => Math.abs(age(a)-day)-Math.abs(age(b)-day))[0];
+            let actual = '实际：等待约 24 小时的两次读数';
+            if (base) actual = `近 ${(age(base)/hour).toFixed(1)}h 实用 ${gb(used-base[1])} GB`;
             // Keep one snapshot per hour even when the tile is manually refreshed repeatedly.
             if (points.length && Math.floor(points[points.length-1][0]/hour)===Math.floor(now/hour)) points.pop();
             points.push([now,used]);
             if (!$persistentStore.write(JSON.stringify({total,reset,points}),key)) actual += ' · 历史未保存';
+            return `${name} · 剩余 ${gb(Math.max(0,total-used))} GB\n${actual}\n更新 ${fmt(asof)}`;
           }
-          return `${src.id} · 建议 ${reset ? gb(budget)+' GB/日' : '待填下次重置日'}\n${actual}\n剩余 ${gb(remaining)} GB${reset ? ' · '+days+' 天' : ''}`;
-        }
-        Promise.all(sources.map((s,i) => row(s,i).catch(() => `${s.id} · 暂无可用读数`)))
-          .then(rows => $done({title:title+(demo?' · 演示':''), content:rows.join('\n\n')}));
+          $done({title, content:sources.map(row).join('\n\n')});
+        });
       })();
