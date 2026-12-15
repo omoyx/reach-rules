@@ -1,5 +1,5 @@
 name: Reach 订阅额度对比
-desc: Oracle 直供额度，零手填；凭证由管家本地预填，单请求读聚合读数，只显剩余额度，不改路由。
+desc: Oracle 直供额度，零手填；凭证由管家本地预填，单请求读聚合读数，进度条显剩余额度，不改路由。
 arguments-version: 1
 arguments:
   authorization:
@@ -29,20 +29,13 @@ script-providers:
   reach-quota-compare:
     payload: |
       (() => {
-        const hour = 3600000, day = 24*hour, now = Date.now();
-        const gb = bytes => (bytes/1e9).toFixed(2);
+        const hour = 3600000, now = Date.now();
+        const gb = bytes => (bytes/1e9).toFixed(1);
         let cfg;
         try { cfg = JSON.parse($argument) || {}; } catch (_) { cfg = {}; }
         const title = typeof cfg.title === 'string' && cfg.title.trim() ? cfg.title.trim().slice(0,32) : '订阅额度对比';
         const auth = typeof cfg.authorization === 'string' ? cfg.authorization.trim() : '';
         if (!auth) return $done({title, content:'凭证未填（由管家预填）'});
-        const tz = typeof cfg.timezone === 'string' ? cfg.timezone.trim() : '';
-        const fmt = ms => {
-          const d = new Date(ms), pad = n => String(n).padStart(2,'0');
-          const opt = {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false};
-          try { return new Intl.DateTimeFormat('zh-CN', tz ? Object.assign({timeZone:tz},opt) : opt).format(d); }
-          catch (_) { return `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
-        };
         function bytes(value) {
           if (!/^\d+$/.test(String(value)) || !['string','number'].includes(typeof value) || !Number.isSafeInteger(+value)) throw Error();
           return +value;
@@ -52,6 +45,14 @@ script-providers:
           return n < 1e12 ? n*1000 : n;
         }
         const names = {nexitally:'Nexitally', fastnode:'Fastnode', jms:'JMS', oracle:'Oracle'};
+        // Remaining-fraction bar: ■ filled / □ empty are a width-matched pair in the
+        // system font (verified via CoreText), so the track stays aligned. More
+        // remaining = fuller bar. Only remaining is shown, never used or reset day.
+        const CELLS = 10;
+        const bar = frac => {
+          const filled = Math.max(0, Math.min(CELLS, Math.round(frac*CELLS)));
+          return '■'.repeat(filled) + '□'.repeat(CELLS-filled);
+        };
         // Single read of the Oracle-side aggregate; subscription URLs never reach the device.
         $httpClient.get({url:'https://qx.azf.app:9443/download/quota', headers:{Authorization:auth,'User-Agent':'Stash'}, timeout:6, insecure:false, 'auto-cookie':false, 'auto-redirect':false}, (err,res,body) => {
           let sources;
@@ -67,11 +68,13 @@ script-providers:
           if (!sources.some(s => s.id === 'oracle')) sources = sources.concat([{id:'oracle'}]);
           function row(src) {
             const name = names[src.id] || src.id;
-            if (src.id === 'oracle') return `${name} · 无额度（自建无配额）`;
+            if (src.id === 'oracle') return `${name} 无额度`;
             let used,total,asof;
             try { used=bytes(src.used); total=bytes(src.total); asof=epoch(src.asof); if (!total) throw Error(); }
-            catch (_) { return `${name} · 暂无读数`; }
-            if (src.stale === true || now-asof > 2*hour) return `${name} · 暂无读数\n更新 ${fmt(asof)} · 超过 2 小时未刷新`;
+            catch (_) { return `${name} 暂无读数`; }
+            if (src.stale === true || now-asof > 2*hour) return `${name} 暂无读数`;
+            const remaining = Math.max(0,total-used), frac = remaining/total;
+            // Keep the hourly history series (keys unchanged) for continuity; v3 shows only the bar.
             const key = 'reach.daily.v1.'+src.id;
             let reset = null;
             if (src.reset != null) { try { reset = epoch(src.reset); } catch (_) {} }
@@ -82,16 +85,12 @@ script-providers:
                   saved.points.every(([t,u],j,a) => Number.isSafeInteger(t) && t<=now && Number.isSafeInteger(u) && u>=0 && u<=used && (!j || (a[j-1][0]<t && a[j-1][1]<=u))))
                 points = saved.points.filter(([t]) => now-t<=26*hour);
             } catch (_) {} // Missing or invalid local history starts a new series.
-            const age = p => now-p[0];
-            const base = points.filter(p => age(p)>=22*hour).sort((a,b) => Math.abs(age(a)-day)-Math.abs(age(b)-day))[0];
-            let actual = '实际：等待约 24 小时的两次读数';
-            if (base) actual = `近 ${(age(base)/hour).toFixed(1)}h 实用 ${gb(used-base[1])} GB`;
             // Keep one snapshot per hour even when the tile is manually refreshed repeatedly.
             if (points.length && Math.floor(points[points.length-1][0]/hour)===Math.floor(now/hour)) points.pop();
             points.push([now,used]);
-            if (!$persistentStore.write(JSON.stringify({total,reset,points}),key)) actual += ' · 历史未保存';
-            return `${name} · 剩余 ${gb(Math.max(0,total-used))} GB\n${actual}\n更新 ${fmt(asof)}`;
+            $persistentStore.write(JSON.stringify({total,reset,points}),key);
+            return `${name} ${bar(frac)} ${Math.round(frac*100)}% · ${gb(remaining)} GB`;
           }
-          $done({title, content:sources.map(row).join('\n\n')});
+          $done({title, content:sources.map(row).join('\n')});
         });
       })();
