@@ -1,5 +1,5 @@
 name: Tailscale 私网
-desc: 仅自动接入当前 Tailnet；启用后在 Stash 中认证。peer UDP 走本机直连，控制面/DERP 经参数指定的上游组（默认「oracle」）。需 macOS/iOS 5.1+。
+desc: 自动接入当前 Tailnet；accept-inbound 开启后尾网设备可访问本机回环同端口服务（TCP/UDP，范围由 Tailnet ACL 决定，所有订阅设备均生效）。启用后在 Stash 中认证。peer UDP 走本机直连，控制面/DERP 经参数指定的上游组（默认「oracle」）。需 macOS/iOS 5.1+。
 arguments-version: 1
 arguments:
   dialer:
@@ -12,6 +12,7 @@ proxies:
     type: tailscale
     auto-route-disabled: false
     direct-peer-udp: true
+    accept-inbound: true
     dialer-proxy: '${args.dialer}'
 proxy-groups:
   - name: Tailscale 私网
