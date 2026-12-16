@@ -760,6 +760,14 @@ rules: #!replace
 - DOMAIN-SUFFIX,itunes.apple.com,DIRECT
 - DOMAIN-SUFFIX,mesu.apple.com,DIRECT
 - DOMAIN-SUFFIX,mzstatic.com,DIRECT
+- DOMAIN-SUFFIX,swcdn.apple.com,DIRECT
+- DOMAIN-SUFFIX,swscan.apple.com,DIRECT
+- DOMAIN-SUFFIX,swdist.apple.com,DIRECT
+- DOMAIN-SUFFIX,swdownload.apple.com,DIRECT
+- DOMAIN-SUFFIX,swquery.apple.com,DIRECT
+- DOMAIN-SUFFIX,appldnld.apple.com,DIRECT
+- DOMAIN-SUFFIX,updates.cdn-apple.com,DIRECT
+- DOMAIN-SUFFIX,updates-http.cdn-apple.com,DIRECT
 - DOMAIN-SUFFIX,guzzoni.apple.com,DIRECT
 - DOMAIN-SUFFIX,smoot.apple.com,DIRECT
 - DOMAIN-SUFFIX,dejavu.apple.com,DIRECT
